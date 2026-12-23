@@ -3,6 +3,8 @@ package inform
 import (
 	"encoding/json"
 	"fmt"
+	"math"
+	"strconv"
 	"time"
 
 	"unifi-dell-emc-adapter/internal/model"
@@ -49,7 +51,7 @@ func BuildReport(device model.Device, state *State, full bool) ([]byte, error) {
 		"update_duration":      600,
 		"switch_caps": map[string]any{
 			"max_mirror_sessions":    1,
-			"max_aggregate_sessions": 0,
+			"max_aggregate_sessions": 54,
 			"feature_caps":           557100,
 			"vlan_caps":              6,
 		},
@@ -72,11 +74,64 @@ func BuildReport(device model.Device, state *State, full bool) ([]byte, error) {
 		},
 	}
 	if full {
+		lagsByPort := make(map[int]model.LAG)
+		groups := make([]map[string]any, 0, len(device.LAGs))
+		portsByIndex := make(map[int]model.Port, len(device.Ports))
+		for _, port := range device.Ports {
+			portsByIndex[port.Index] = port
+		}
+		for _, lag := range device.LAGs {
+			if lag.ID > 0 && len(lag.Members) > 0 {
+				groups = append(groups, map[string]any{"lag_idx": lag.ID, "aggregate_members": lag.Members, "type": "lag"})
+			}
+			for _, port := range lag.Members {
+				lagsByPort[port] = lag
+			}
+		}
+		if len(groups) > 0 {
+			report["link_aggregation_groups"] = groups
+		}
 		report["port_table"] = make([]map[string]any, 0, len(device.Ports))
 		for _, port := range device.Ports {
-			report["port_table"] = append(report["port_table"].([]map[string]any), makePortReport(port))
+			entry := makePortReport(port)
+			if lag := lagsByPort[port.Index]; len(lag.Members) > 0 {
+				members := lag.Members
+				entry["op_mode"] = "aggregate"
+				entry["lag_member"] = true
+				if lag.ID > 0 {
+					entry["lag_idx"] = lag.ID
+				}
+				if members[0] == port.Index {
+					entry["aggregated_by"] = false
+					entry["aggregate_members"] = members
+					entry["aggregate_num_ports"] = len(members)
+					entry["service_mac_table"] = []map[string]any{}
+					states := make([]map[string]any, 0, len(members))
+					for _, index := range members {
+						member, ok := portsByIndex[index]
+						if !ok {
+							return nil, fmt.Errorf("LAG references unknown physical port %d", index)
+						}
+						state := map[string]any{"member_port": index, "speed": member.Speed}
+						if member.LACPActive != nil {
+							state["active"] = *member.LACPActive
+						}
+						states = append(states, state)
+					}
+					entry["lacp_state"] = states
+				} else {
+					entry["aggregated_by"] = members[0]
+				}
+			}
+			report["port_table"] = append(report["port_table"].([]map[string]any), entry)
 		}
-		report["lldp_table"] = []map[string]any{}
+		report["lldp_table"] = makeLLDPReport(device.LLDPNeighbors)
+	}
+	for _, port := range device.Ports {
+		if port.IsUplink && port.Up {
+			report["uplink"] = "eth0"
+			break
+		}
 	}
 	encoded, err := json.Marshal(report)
 	if err != nil {
@@ -94,9 +149,10 @@ func makePortReport(port model.Port) map[string]any {
 	entry := map[string]any{
 		"port_idx":     port.Index,
 		"name":         port.Name,
+		"ifname":       portInterfaceName(port.Index),
 		"media":        port.Media,
 		"up":           port.Up,
-		"enable":       true,
+		"enable":       port.Enabled,
 		"speed_caps":   1048608,
 		"is_uplink":    port.IsUplink,
 		"speed":        speed,
@@ -123,13 +179,84 @@ func makePortReport(port model.Port) map[string]any {
 		"tx_rate":      0,
 		"rx_rate-max":  0,
 		"tx_rate-max":  0,
-		"mac_table":    []map[string]any{},
+		"mac_table":    makeMACReport(port.MACs),
 	}
-	if port.Index > 48 {
+	switch port.Media {
+	case "SFP", "SFP+", "SFP28", "QSFP+", "QSFP28":
 		entry["port_poe"] = false
-		entry["sfp_found"] = port.Up
+		if port.SNMPOptic != nil {
+			entry["sfp_found"] = true
+			optic := port.SNMPOptic
+			if optic.Compliance != "" {
+				entry["sfp_compliance"] = optic.Compliance
+			}
+			if optic.Vendor != "" {
+				entry["sfp_vendor"] = optic.Vendor
+			}
+			if optic.Part != "" {
+				entry["sfp_part"] = optic.Part
+			}
+			if optic.Serial != "" {
+				entry["sfp_serial"] = optic.Serial
+			}
+			for _, reading := range []struct {
+				name      string
+				value     *float64
+				precision int
+			}{
+				{"sfp_temperature", optic.Temperature, 3},
+				{"sfp_voltage", optic.Voltage, 3},
+				{"sfp_current", optic.Current, 3},
+				{"sfp_txpower", optic.TXPower, 2},
+				{"sfp_rxpower", optic.RXPower, 2},
+			} {
+				if reading.value != nil {
+					value := *reading.value
+					if math.Round(value*math.Pow10(reading.precision)) == 0 {
+						value = 0
+					}
+					entry[reading.name] = strconv.FormatFloat(value, 'f', reading.precision, 64)
+				}
+			}
+		} else if port.OpticsPolled {
+			entry["sfp_found"] = false
+		} else {
+			entry["sfp_found"] = port.Up
+		}
 	}
 	return entry
+}
+
+func makeMACReport(macs []model.LearnedMAC) []map[string]any {
+	entries := make([]map[string]any, 0, len(macs))
+	for _, mac := range macs {
+		entries = append(entries, map[string]any{
+			"mac":  mac.MAC,
+			"vlan": mac.VLAN,
+		})
+	}
+	return entries
+}
+
+func makeLLDPReport(neighbors []model.LLDPNeighbor) []map[string]any {
+	entries := make([]map[string]any, 0, len(neighbors))
+	for _, neighbor := range neighbors {
+		entries = append(entries, map[string]any{
+			"local_port_idx":     neighbor.PortIndex,
+			"local_port_name":    portInterfaceName(neighbor.PortIndex),
+			"is_wired":           true,
+			"chassis_id":         neighbor.ChassisID,
+			"port_id":            neighbor.PortID,
+			"port_descr":         neighbor.PortDescription,
+			"system_name":        neighbor.SystemName,
+			"system_description": neighbor.SystemDescription,
+		})
+	}
+	return entries
+}
+
+func portInterfaceName(index int) string {
+	return "Ethernet" + strconv.Itoa(index-1)
 }
 
 func serialFromMAC(mac string) string {

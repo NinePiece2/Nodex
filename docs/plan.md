@@ -20,7 +20,7 @@ The Go milestone-1 prototype exists. It has not been tested against the switch o
 - LLDP neighbours and learned MAC addresses, for clients and topology
 - Optic vendor, part number and light levels, if UniFi accepts them
 
-The current implementation only sends synthetic port data. SNMP and SSH collection have not been implemented.
+The adapter can collect live port, neighbor, MAC, and transceiver data over SNMP.
  
 ### Should not work (out of scope)
 - Any change to the Dell from UniFi: port enable/disable, VLANs, port names
@@ -32,23 +32,23 @@ The current implementation only sends synthetic port data. SNMP and SSH collecti
 The adapter runs in a small container on a homelab host, not on the switch.
  
 ```
-Dell S5048F-ON --SNMP + SSH (read)--> Go adapter --HTTP inform--> UniFi :8080
+Dell S5048F-ON --SNMP (read)--> Go adapter --HTTP inform--> UniFi :8080
 ```
  
 | Data | Source |
 |---|---|
 | Port status, speed, counters | SNMP IF-MIB (`ifHighSpeed`, `ifHCInOctets`, `ifHCOutOctets`) |
 | Neighbours, MAC table | SNMP LLDP-MIB and bridge MIBs |
-| Optics | SSH, parsing `show` output |
+| Optics | Dell SNMP transceiver table |
  
 ```
 cmd/adapter/main.go    config and main loop
-internal/dell/         SNMP and SSH collectors
+internal/snmp/         SNMP collector
 internal/model/        Switch, Port, Neighbor, Optic
 internal/inform/       encode/decode, HTTP, adoption state
 ```
  
-Libraries: `gosnmp/gosnmp`, `golang.org/x/crypto/ssh`, `github.com/golang/snappy`, `crypto/aes`, `crypto/cipher`.
+Libraries: `gosnmp/gosnmp`, `github.com/golang/snappy`, `crypto/aes`, `crypto/cipher`.
  
 ## Protocol notes (from the reference repo)
 - UniFi's inform protocol is unofficial and can change with a Network update.
@@ -72,7 +72,7 @@ Libraries: `gosnmp/gosnmp`, `golang.org/x/crypto/ssh`, `github.com/golang/snappy
 - Useful files: `adapter/unifi_core.tcl` (report fields, reply handling), `adapter/loop.tcl` (timing), `tests/tnbu.py` (packet decoding).
  
 ## Rules for the implementation
-- Use a read-only SNMP community (or SNMPv3 user) and a low-privilege SSH user.
+- Use a read-only SNMP community.
 - Never translate a UniFi reply into a switch command. Only handle what adoption and state need.
 - Persist the adoption key and state, and keep that file private.
 - Verify the GCM tag on replies (Go's `Open` does; the reference repo does not).
@@ -82,7 +82,7 @@ Libraries: `gosnmp/gosnmp`, `golang.org/x/crypto/ssh`, `github.com/golang/snappy
 1. Hardcoded fake switch (a couple of ports) adopts in UniFi.
 2. Real port status and traffic from SNMP.
 3. Neighbours and MAC table.
-4. Optics over SSH.
+4. Optics over SNMP.
 
 Milestone 1 is implemented as an unverified prototype. It sends a full synthetic report, periodic check-ins, persists state privately, and only accepts authenticated adoption metadata. Actual UniFi adoption and model compatibility remain untested.
  
@@ -91,7 +91,6 @@ Milestone 1 is implemented as an unverified prototype. It sends a full synthetic
 - **Emulated model:** Enterprise Campus Aggregation (ECS-Aggregation), same port layout, needs Network 8.5.6+. Its internal model code, firmware version string and required report fields are not yet known.
 - **Optics in UniFi:** the expected SFP field names are unverified. Compare with what the controller returns for a real UniFi switch with a module installed.
 - **UniFi Network version** in use.
-- **SSH:** older switch software may need legacy key exchange or ciphers enabled in the Go client.
 - **License:** no license file was seen in the reference repo. Ask the author before publishing anything that copies its code.
 - **Network path/adoption:** The adapter initiates HTTP informs, but the prototype reports `connect_request_ip` and `connect_request_port` without implementing a listener. Confirm whether the target UniFi Network release expects callbacks/discovery on that advertised port, especially across routed VLANs. UniFi Protect discovery uses a separate UDP protocol and does not apply to this switch inform protocol.
  

@@ -23,6 +23,9 @@ type Config struct {
 	Version            string
 	StatePath          string
 	InitialKey         []byte
+	SNMPCommunity      string
+	SNMPTimeout        time.Duration
+	UplinkPort         int
 	CheckinInterval    time.Duration
 	FullReportInterval time.Duration
 	HTTPTimeout        time.Duration
@@ -63,6 +66,20 @@ func Load() (Config, error) {
 		return cfg, errors.New("UNIFI_KEY must be 32 hexadecimal characters (AES-128)")
 	}
 
+	cfg.SNMPCommunity = strings.TrimSpace(os.Getenv("SNMP_COMMUNITY"))
+	if len(cfg.SNMPCommunity) > 20 {
+		return cfg, errors.New("SNMP_COMMUNITY must be at most 20 characters")
+	}
+	cfg.SNMPTimeout, err = durationEnv("SNMP_TIMEOUT", 5*time.Second)
+	if err != nil {
+		return cfg, err
+	}
+	if value := strings.TrimSpace(os.Getenv("UPLINK_PORT")); value != "" {
+		cfg.UplinkPort, err = strconv.Atoi(value)
+		if err != nil || cfg.UplinkPort < 1 || cfg.UplinkPort > 54 {
+			return cfg, errors.New("UPLINK_PORT must be a physical port number from 1 to 54")
+		}
+	}
 	cfg.CheckinInterval, err = durationEnv("CHECKIN_INTERVAL", 3*time.Second)
 	if err != nil {
 		return cfg, err
@@ -75,8 +92,8 @@ func Load() (Config, error) {
 	if err != nil {
 		return cfg, err
 	}
-	if cfg.CheckinInterval <= 0 || cfg.FullReportInterval <= 0 || cfg.HTTPTimeout <= 0 {
-		return cfg, errors.New("CHECKIN_INTERVAL, FULL_REPORT_INTERVAL, and HTTP_TIMEOUT must be positive")
+	if cfg.SNMPTimeout <= 0 || cfg.CheckinInterval <= 0 || cfg.FullReportInterval <= 0 || cfg.HTTPTimeout <= 0 {
+		return cfg, errors.New("SNMP_TIMEOUT, CHECKIN_INTERVAL, FULL_REPORT_INTERVAL, and HTTP_TIMEOUT must be positive")
 	}
 	return cfg, nil
 }

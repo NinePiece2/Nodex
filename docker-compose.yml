@@ -18,6 +18,9 @@ services:
       UNIFI_MODEL_DISPLAY: ${UNIFI_MODEL_DISPLAY:-USW-Pro-48-PoE}
       UNIFI_VERSION: ${UNIFI_VERSION:-7.6.11.17272}
       UNIFI_KEY: ${UNIFI_KEY:-ba86f2bbe107c7c57eb5f2690775c712}
+      SNMP_COMMUNITY: ${SNMP_COMMUNITY:-}
+      SNMP_TIMEOUT: ${SNMP_TIMEOUT:-5s}
+      UPLINK_PORT: ${UPLINK_PORT:-}
       STATE_PATH: /data/state.json
     volumes:
       - adapter-state:/data

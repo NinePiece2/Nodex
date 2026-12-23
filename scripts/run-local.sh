@@ -27,7 +27,12 @@ while IFS= read -r line || [ -n "$line" ]; do
     case "$key" in
         DEVICE_MAC|DEVICE_IP|DEVICE_NETMASK|DEVICE_HOSTNAME|UNIFI_CONTROLLER_URL|\
         UNIFI_MODEL|UNIFI_MODEL_DISPLAY|UNIFI_VERSION|UNIFI_KEY|STATE_PATH|\
-        CHECKIN_INTERVAL|FULL_REPORT_INTERVAL|HTTP_TIMEOUT)
+        SNMP_COMMUNITY|SNMP_TIMEOUT|\
+        UPLINK_PORT|CHECKIN_INTERVAL|FULL_REPORT_INTERVAL|HTTP_TIMEOUT)
+            ;;
+        SSH_USER|SSH_PASSWORD|SSH_HOST_KEY_SHA256|SSH_TIMEOUT)
+            printf 'Ignoring obsolete %s; SSH polling has been removed.\n' "$key" >&2
+            continue
             ;;
         *)
             printf 'Unsupported .env key: %s\n' "$key" >&2

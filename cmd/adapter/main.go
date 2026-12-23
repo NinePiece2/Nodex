@@ -4,6 +4,7 @@ import (
 	"context"
 	"errors"
 	"log"
+	"net"
 	"os"
 	"os/signal"
 	"syscall"
@@ -12,6 +13,7 @@ import (
 	"unifi-dell-emc-adapter/internal/config"
 	"unifi-dell-emc-adapter/internal/inform"
 	"unifi-dell-emc-adapter/internal/model"
+	"unifi-dell-emc-adapter/internal/snmp"
 )
 
 func main() {
@@ -30,19 +32,60 @@ func main() {
 		log.Fatalf("create inform client: %v", err)
 	}
 	device := model.FakeSwitch(cfg)
+	var poller *snmp.Poller
+	if cfg.SNMPCommunity != "" {
+		poller, err = snmp.NewPoller(net.JoinHostPort(cfg.DeviceIP, "161"), cfg.SNMPCommunity, cfg.SNMPTimeout)
+		if err != nil {
+			log.Fatalf("configure SNMP poller: %v", err)
+		}
+	}
 	log.Printf("starting read-only adapter for %s (%s), controller %s", device.Name, device.MAC, cfg.ControllerURL)
+	if poller == nil {
+		log.Print("SNMP_COMMUNITY is unset; using synthetic port data")
+	} else {
+		log.Printf("SNMPv2c polling enabled for %s", net.JoinHostPort(cfg.DeviceIP, "161"))
+	}
+	if cfg.UplinkPort != 0 {
+		log.Printf("configured physical port %d as uplink when operationally up", cfg.UplinkPort)
+	}
 
 	ctx, stop := signal.NotifyContext(context.Background(), os.Interrupt, syscall.SIGTERM)
 	defer stop()
 
 	nextFullReport := time.Now()
+	nextSNMPRetry := time.Time{}
+	hasSNMPSnapshot := false
 	for {
-		fullReport := !time.Now().Before(nextFullReport)
+		now := time.Now()
+		fullDue := !now.Before(nextFullReport)
+		if fullDue && poller != nil && !now.Before(nextSNMPRetry) {
+			result, err := poller.Poll(ctx, device)
+			if err != nil {
+				if hasSNMPSnapshot {
+					log.Printf("SNMP poll failed; retaining last successful telemetry snapshot: %v", err)
+				} else {
+					log.Printf("SNMP poll failed; skipping full report: %v", err)
+				}
+				nextSNMPRetry = time.Now().Add(cfg.CheckinInterval)
+			} else {
+				device = result.Device
+				hasSNMPSnapshot = true
+				nextSNMPRetry = time.Now().Add(cfg.FullReportInterval)
+				nextFullReport = time.Now().Add(cfg.FullReportInterval)
+				for _, warning := range result.Warnings {
+					log.Printf("SNMP poll warning: %v", warning)
+				}
+			}
+		}
+		if poller == nil && fullDue {
+			nextFullReport = time.Now().Add(cfg.FullReportInterval)
+		}
+		if cfg.UplinkPort != 0 {
+			setUplink(&device, cfg.UplinkPort)
+		}
+		fullReport := shouldIncludeFullTelemetry(poller != nil, hasSNMPSnapshot, fullDue)
 		if err := sendReport(ctx, client, device, state, fullReport); err != nil && !errors.Is(err, context.Canceled) {
 			log.Printf("inform failed: %v", err)
-		}
-		if fullReport {
-			nextFullReport = time.Now().Add(cfg.FullReportInterval)
 		}
 
 		timer := time.NewTimer(cfg.CheckinInterval)
@@ -54,6 +97,20 @@ func main() {
 		case <-timer.C:
 		}
 	}
+}
+
+func setUplink(device *model.Device, uplinkPort int) {
+	for i := range device.Ports {
+		port := &device.Ports[i]
+		port.IsUplink = port.Index == uplinkPort && port.Up
+	}
+}
+
+func shouldIncludeFullTelemetry(snmpEnabled, hasSNMPSnapshot, fullDue bool) bool {
+	if snmpEnabled {
+		return hasSNMPSnapshot
+	}
+	return fullDue
 }
 
 func sendReport(ctx context.Context, client *inform.Client, device model.Device, state *inform.State, full bool) error {
@@ -69,17 +126,21 @@ func sendReport(ctx context.Context, client *inform.Client, device model.Device,
 	case 404:
 		log.Print("controller has seen the device; adoption is pending")
 	case 200:
-		if len(response.Body) != 0 {
-			changed, err := inform.ApplyAdoptionReply(response.Body, device.MAC, state)
-			if err != nil {
+		if len(response.Body) == 0 {
+			log.Print("controller acknowledged inform (HTTP 200, empty reply; adoption state unchanged)")
+			break
+		}
+		changed, err := inform.ApplyAdoptionReply(response.Body, device.MAC, state)
+		if err != nil {
+			return err
+		}
+		if changed {
+			if err := inform.SaveState(state); err != nil {
 				return err
 			}
-			if changed {
-				if err := inform.SaveState(state); err != nil {
-					return err
-				}
-				log.Print("saved adoption state")
-			}
+			log.Printf("saved adoption state (adopted=%t, cfgversion=%s)", state.Adopted, state.ConfigVer)
+		} else {
+			log.Printf("controller acknowledged inform (HTTP 200, no adoption-state changes; adopted=%t, cfgversion=%s)", state.Adopted, state.ConfigVer)
 		}
 	default:
 		if response.StatusCode < 200 || response.StatusCode >= 300 {

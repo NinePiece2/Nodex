@@ -147,7 +147,7 @@ func Decode(packet, key []byte) (PacketInfo, []byte, error) {
 			return info, nil, errors.New("decompressed payload exceeds maximum size")
 		}
 	default:
-		return info, nil, errors.New("unsupported TNBU compression")
+		decoded = compressed
 	}
 	return info, decoded, nil
 }

@@ -92,9 +92,23 @@ func ApplyAdoptionReply(packet []byte, mac string, state *State) (bool, error) {
 		AuthKey   string `json:"authkey"`
 		State     *int   `json:"state"`
 		ConfigVer string `json:"cfgversion"`
+		MgmtCfg   string `json:"mgmt_cfg"`
 	}
 	if err := json.Unmarshal(payload, &reply); err != nil {
 		return false, fmt.Errorf("parse controller adoption reply: %w", err)
+	}
+	mgmtCfg := make(map[string]string)
+	for _, line := range strings.Split(reply.MgmtCfg, "\n") {
+		key, value, ok := strings.Cut(strings.TrimSpace(line), "=")
+		if ok {
+			mgmtCfg[strings.TrimSpace(key)] = strings.TrimSpace(value)
+		}
+	}
+	if reply.AuthKey == "" {
+		reply.AuthKey = mgmtCfg["authkey"]
+	}
+	if reply.ConfigVer == "" {
+		reply.ConfigVer = mgmtCfg["cfgversion"]
 	}
 	var nextKey []byte
 	if reply.AuthKey != "" {
@@ -110,6 +124,9 @@ func ApplyAdoptionReply(packet []byte, mac string, state *State) (bool, error) {
 			return false, fmt.Errorf("controller reply contains unsupported adoption state %d", *reply.State)
 		}
 		nextAdopted = *reply.State == 2
+	}
+	if nextKey != nil {
+		nextAdopted = true
 	}
 	nextConfigVer := state.ConfigVer
 	if reply.ConfigVer != "" {

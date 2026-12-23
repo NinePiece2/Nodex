@@ -8,28 +8,68 @@ import (
 )
 
 type Device struct {
-	MAC          string
-	IP           string
-	Netmask      string
-	Name         string
-	Model        string
-	ModelDisplay string
-	Version      string
-	InformURL    string
-	StartedAt    time.Time
-	Ports        []Port
+	MAC           string
+	IP            string
+	Netmask       string
+	Name          string
+	Model         string
+	ModelDisplay  string
+	Version       string
+	InformURL     string
+	StartedAt     time.Time
+	Ports         []Port
+	LLDPNeighbors []LLDPNeighbor
+	LAGs          []LAG
+}
+
+type LAG struct {
+	IfIndex int
+	ID      int
+	Members []int
 }
 
 type Port struct {
-	Index      int
-	Name       string
-	Media      string
-	Up         bool
-	Speed      int
-	RXBytes    uint64
-	TXBytes    uint64
-	FullDuplex bool
-	IsUplink   bool
+	Index        int
+	Name         string
+	Media        string
+	Up           bool
+	Enabled      bool
+	Speed        int
+	RXBytes      uint64
+	TXBytes      uint64
+	FullDuplex   bool
+	IsUplink     bool
+	LACPActive   *bool
+	MACs         []LearnedMAC
+	OpticsPolled bool
+	SNMPOptic    *OpticIdentity
+}
+
+type OpticIdentity struct {
+	Compliance  string
+	Vendor      string
+	Part        string
+	Serial      string
+	Temperature *float64
+	Voltage     *float64
+	Current     *float64
+	TXPower     *float64
+	RXPower     *float64
+}
+
+type LearnedMAC struct {
+	MAC  string
+	VLAN int
+}
+
+type LLDPNeighbor struct {
+	PortIndex         int
+	ChassisID         string
+	ChassisIDSubtype  int
+	PortID            string
+	PortDescription   string
+	SystemName        string
+	SystemDescription string
 }
 
 func FakeSwitch(cfg config.Config) Device {
@@ -46,6 +86,7 @@ func FakeSwitch(cfg config.Config) Device {
 			Index:      index,
 			Name:       "Port " + itoa(index),
 			Media:      media,
+			Enabled:    true,
 			Speed:      0,
 			FullDuplex: false,
 			IsUplink:   index == 49,

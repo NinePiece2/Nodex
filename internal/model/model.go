@@ -26,6 +26,7 @@ type LAG struct {
 	IfIndex int
 	ID      int
 	Members []int
+	MACs    []LearnedMAC
 }
 
 type Port struct {

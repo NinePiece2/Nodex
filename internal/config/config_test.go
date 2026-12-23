@@ -22,3 +22,31 @@ func TestUplinkConfiguration(t *testing.T) {
 		t.Fatalf("invalid uplink error = %v", err)
 	}
 }
+
+func TestDebugLogsConfiguration(t *testing.T) {
+	t.Setenv("DEVICE_MAC", "02:00:5e:20:22:40")
+	t.Setenv("DEVICE_IP", "192.0.2.1")
+	t.Setenv("UNIFI_CONTROLLER_URL", "http://192.0.2.2:8080")
+	for _, test := range []struct {
+		value string
+		want  bool
+		bad   bool
+	}{
+		{value: ""},
+		{value: "false"},
+		{value: "true", want: true},
+		{value: "invalid", bad: true},
+	} {
+		t.Run(test.value, func(t *testing.T) {
+			t.Setenv("DEBUG_LOGS", test.value)
+			cfg, err := Load()
+			if test.bad {
+				if err == nil || !strings.Contains(err.Error(), "DEBUG_LOGS") {
+					t.Fatalf("invalid debug configuration error = %v", err)
+				}
+			} else if err != nil || cfg.DebugLogs != test.want {
+				t.Fatalf("debug configuration = %t, error = %v", cfg.DebugLogs, err)
+			}
+		})
+	}
+}

@@ -1,6 +1,8 @@
 .git
 .gitignore
 .env
+.env.setup.*
+.local/
 data
 docs
 *.log

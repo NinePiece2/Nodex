@@ -4,6 +4,8 @@ import (
 	"encoding/json"
 	"fmt"
 	"math"
+	"net"
+	"sort"
 	"strconv"
 	"time"
 
@@ -106,6 +108,8 @@ func BuildReport(device model.Device, state *State, full bool) ([]byte, error) {
 					entry["aggregate_members"] = members
 					entry["aggregate_num_ports"] = len(members)
 					entry["service_mac_table"] = []map[string]any{}
+					macs := append([]model.LearnedMAC(nil), lag.MACs...)
+					memberSet := make(map[int]bool, len(members))
 					states := make([]map[string]any, 0, len(members))
 					for _, index := range members {
 						member, ok := portsByIndex[index]
@@ -117,7 +121,18 @@ func BuildReport(device model.Device, state *State, full bool) ([]byte, error) {
 							state["active"] = *member.LACPActive
 						}
 						states = append(states, state)
+						macs = append(macs, member.MACs...)
+						memberSet[index] = true
 					}
+					neighborMACs := make(map[string]bool)
+					for _, neighbor := range device.LLDPNeighbors {
+						if memberSet[neighbor.PortIndex] && neighbor.ChassisIDSubtype == 4 {
+							if mac, err := net.ParseMAC(neighbor.ChassisID); err == nil && len(mac) == 6 {
+								neighborMACs[mac.String()] = true
+							}
+						}
+					}
+					entry["mac_table"] = makeMACReport(uniqueSortedMACs(macs, neighborMACs))
 					entry["lacp_state"] = states
 				} else {
 					entry["aggregated_by"] = members[0]
@@ -138,6 +153,27 @@ func BuildReport(device model.Device, state *State, full bool) ([]byte, error) {
 		return nil, fmt.Errorf("encode inform report: %w", err)
 	}
 	return encoded, nil
+}
+
+func uniqueSortedMACs(macs []model.LearnedMAC, neighborMACs map[string]bool) []model.LearnedMAC {
+	seen := make(map[model.LearnedMAC]struct{}, len(macs))
+	unique := make([]model.LearnedMAC, 0, len(macs))
+	for _, mac := range macs {
+		if _, ok := seen[mac]; !ok {
+			seen[mac] = struct{}{}
+			unique = append(unique, mac)
+		}
+	}
+	sort.Slice(unique, func(i, j int) bool {
+		if neighborMACs[unique[i].MAC] != neighborMACs[unique[j].MAC] {
+			return neighborMACs[unique[i].MAC]
+		}
+		if unique[i].VLAN != unique[j].VLAN {
+			return unique[i].VLAN < unique[j].VLAN
+		}
+		return unique[i].MAC < unique[j].MAC
+	})
+	return unique
 }
 
 func makePortReport(port model.Port) map[string]any {

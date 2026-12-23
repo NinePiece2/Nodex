@@ -55,6 +55,7 @@ func main() {
 	nextFullReport := time.Now()
 	nextSNMPRetry := time.Time{}
 	hasSNMPSnapshot := false
+	ackLogs := &acknowledgementLogger{debug: cfg.DebugLogs}
 	for {
 		now := time.Now()
 		fullDue := !now.Before(nextFullReport)
@@ -84,7 +85,7 @@ func main() {
 			setUplink(&device, cfg.UplinkPort)
 		}
 		fullReport := shouldIncludeFullTelemetry(poller != nil, hasSNMPSnapshot, fullDue)
-		if err := sendReport(ctx, client, device, state, fullReport); err != nil && !errors.Is(err, context.Canceled) {
+		if err := sendReport(ctx, client, device, state, fullReport, ackLogs); err != nil && !errors.Is(err, context.Canceled) {
 			log.Printf("inform failed: %v", err)
 		}
 
@@ -113,7 +114,25 @@ func shouldIncludeFullTelemetry(snmpEnabled, hasSNMPSnapshot, fullDue bool) bool
 	return fullDue
 }
 
-func sendReport(ctx context.Context, client *inform.Client, device model.Device, state *inform.State, full bool) error {
+type acknowledgementLogger struct {
+	debug            bool
+	loggedAdoptedAck bool
+}
+
+func (l *acknowledgementLogger) logUnchanged(state *inform.State) {
+	if state.Adopted && l.loggedAdoptedAck {
+		if l.debug {
+			log.Printf("DEBUG controller acknowledged inform (HTTP 200, no adoption-state changes; adopted=%t, cfgversion=%s)", state.Adopted, state.ConfigVer)
+		}
+		return
+	}
+	log.Printf("controller acknowledged inform (HTTP 200, no adoption-state changes; adopted=%t, cfgversion=%s)", state.Adopted, state.ConfigVer)
+	if state.Adopted {
+		l.loggedAdoptedAck = true
+	}
+}
+
+func sendReport(ctx context.Context, client *inform.Client, device model.Device, state *inform.State, full bool, ackLogs *acknowledgementLogger) error {
 	payload, err := inform.BuildReport(device, state, full)
 	if err != nil {
 		return err
@@ -140,7 +159,7 @@ func sendReport(ctx context.Context, client *inform.Client, device model.Device,
 			}
 			log.Printf("saved adoption state (adopted=%t, cfgversion=%s)", state.Adopted, state.ConfigVer)
 		} else {
-			log.Printf("controller acknowledged inform (HTTP 200, no adoption-state changes; adopted=%t, cfgversion=%s)", state.Adopted, state.ConfigVer)
+			ackLogs.logUnchanged(state)
 		}
 	default:
 		if response.StatusCode < 200 || response.StatusCode >= 300 {

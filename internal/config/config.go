@@ -29,6 +29,7 @@ type Config struct {
 	CheckinInterval    time.Duration
 	FullReportInterval time.Duration
 	HTTPTimeout        time.Duration
+	DebugLogs          bool
 }
 
 func Load() (Config, error) {
@@ -94,6 +95,12 @@ func Load() (Config, error) {
 	}
 	if cfg.SNMPTimeout <= 0 || cfg.CheckinInterval <= 0 || cfg.FullReportInterval <= 0 || cfg.HTTPTimeout <= 0 {
 		return cfg, errors.New("SNMP_TIMEOUT, CHECKIN_INTERVAL, FULL_REPORT_INTERVAL, and HTTP_TIMEOUT must be positive")
+	}
+	if value := strings.TrimSpace(os.Getenv("DEBUG_LOGS")); value != "" {
+		cfg.DebugLogs, err = strconv.ParseBool(value)
+		if err != nil {
+			return cfg, errors.New("DEBUG_LOGS must be a boolean (true or false)")
+		}
 	}
 	return cfg, nil
 }

@@ -1,9 +1,8 @@
 services:
   dell-unifi-adapter:
-    build: .
+    image: ghcr.io/ninepiece2/unifi-dell-emc-adapter:latest
     container_name: dell-unifi-adapter
     restart: unless-stopped
-    read_only: true
     cap_drop:
       - ALL
     security_opt:
@@ -21,6 +20,7 @@ services:
       SNMP_COMMUNITY: ${SNMP_COMMUNITY:-}
       SNMP_TIMEOUT: ${SNMP_TIMEOUT:-5s}
       UPLINK_PORT: ${UPLINK_PORT:-}
+      DEBUG_LOGS: ${DEBUG_LOGS:-false}
       STATE_PATH: /data/state.json
     volumes:
       - adapter-state:/data

@@ -1,6 +1,7 @@
 package snmp
 
 import (
+	"errors"
 	"fmt"
 	"net"
 	"reflect"
@@ -51,6 +52,56 @@ func TestDecodeFdbIndex(t *testing.T) {
 	}
 	if _, ok := decodeFdbIndex([]uint64{1, 0, 17}); ok {
 		t.Fatal("decodeFdbIndex accepted an incomplete index")
+	}
+}
+
+type testFDBWalker struct {
+	bulkCalls int
+	nextCalls int
+	err       error
+}
+
+func (w *testFDBWalker) BulkWalkAll(oid string) ([]gosnmp.SnmpPDU, error) {
+	w.bulkCalls++
+	return w.rows(oid)
+}
+
+func (w *testFDBWalker) WalkAll(oid string) ([]gosnmp.SnmpPDU, error) {
+	w.nextCalls++
+	return w.rows(oid)
+}
+
+func (w *testFDBWalker) rows(oid string) ([]gosnmp.SnmpPDU, error) {
+	if w.err != nil {
+		return nil, w.err
+	}
+	return []gosnmp.SnmpPDU{{Name: oid + ".120.0.17.34.51.68.85", Value: 3}}, nil
+}
+
+func TestWalkFdbTableUsesGetNextForStatus(t *testing.T) {
+	for _, test := range []struct {
+		name               string
+		oid                string
+		wantBulk, wantNext int
+		err                error
+	}{
+		{name: "status", oid: dot1qTpFdbStatusOID, wantNext: 1},
+		{name: "ports", oid: dot1qTpFdbPortOID, wantBulk: 1},
+		{name: "status failure", oid: dot1qTpFdbStatusOID, wantNext: 1, err: errors.New("walk failed")},
+	} {
+		t.Run(test.name, func(t *testing.T) {
+			walker := &testFDBWalker{err: test.err}
+			values, err := walkFdbTable(walker, test.oid)
+			if !errors.Is(err, test.err) {
+				t.Fatalf("walk error = %v, want %v", err, test.err)
+			}
+			if walker.bulkCalls != test.wantBulk || walker.nextCalls != test.wantNext {
+				t.Fatalf("bulk calls = %d, GETNEXT calls = %d", walker.bulkCalls, walker.nextCalls)
+			}
+			if test.err == nil && values[fdbKey{vlan: 120, mac: [6]byte{0, 17, 34, 51, 68, 85}}] != 3 {
+				t.Fatalf("decoded values = %v", values)
+			}
+		})
 	}
 }
 
@@ -129,6 +180,29 @@ func TestIncludeFDBEntryUsesLearnedStatusOrWarnedFallback(t *testing.T) {
 				t.Fatalf("includeFDBEntry(%v, %t) = %t, want %t", test.status, test.statusAvailable, got, test.want)
 			}
 		})
+	}
+}
+
+func TestApplyMACsMapsAggregateAndPhysicalInterfaces(t *testing.T) {
+	device := model.Device{
+		Ports: []model.Port{{Index: 1}, {Index: 2}},
+		LAGs:  []model.LAG{{IfIndex: 200, Members: []int{1, 2}}},
+	}
+	aggregate := fdbKey{vlan: 10, mac: [6]byte{0, 0, 0, 0, 0, 1}}
+	physical := fdbKey{vlan: 20, mac: [6]byte{0, 0, 0, 0, 0, 2}}
+	static := fdbKey{vlan: 10, mac: [6]byte{0, 0, 0, 0, 0, 3}}
+	unmapped := fdbKey{vlan: 10, mac: [6]byte{0, 0, 0, 0, 0, 4}}
+	applyMACs(&device, map[int]int{101: 1, 102: 2}, map[uint64]int{1: 200, 2: 102, 3: 999},
+		map[fdbKey]any{aggregate: 1, physical: 2, static: 1, unmapped: 3},
+		map[fdbKey]any{aggregate: 3, physical: 3, static: 5, unmapped: 3}, true)
+	if want := []model.LearnedMAC{{MAC: "00:00:00:00:00:01", VLAN: 10}}; !reflect.DeepEqual(device.LAGs[0].MACs, want) {
+		t.Fatalf("aggregate MACs = %v, want %v", device.LAGs[0].MACs, want)
+	}
+	if want := []model.LearnedMAC{{MAC: "00:00:00:00:00:02", VLAN: 20}}; !reflect.DeepEqual(device.Ports[1].MACs, want) {
+		t.Fatalf("member MACs = %v, want %v", device.Ports[1].MACs, want)
+	}
+	if len(device.Ports[0].MACs) != 0 {
+		t.Fatalf("aggregate MACs assigned to a physical member: %v", device.Ports[0].MACs)
 	}
 }
 

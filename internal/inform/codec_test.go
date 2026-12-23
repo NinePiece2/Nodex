@@ -159,8 +159,8 @@ func TestBuildReportAggregateCapacityForAllModels(t *testing.T) {
 		lags  []model.LAG
 		want  float64
 	}{
-		{name: "ECS without snapshot", model: "ECSAGG", want: 54},
-		{name: "ECS with three groups", model: "ECSAGG", full: true, want: 54, lags: []model.LAG{
+		{name: "ECS without snapshot", model: "USWF066", want: 54},
+		{name: "ECS with three groups", model: "USWF066", full: true, want: 54, lags: []model.LAG{
 			{ID: 1, Members: []int{1, 2}},
 			{ID: 2, Members: []int{3, 4}},
 			{ID: 3, Members: []int{5, 6}},
@@ -272,6 +272,43 @@ func TestBuildReportLAGWithoutDellIdentifier(t *testing.T) {
 	if len(report.Groups) != 0 || report.Ports[0]["lag_idx"] != nil || report.Ports[1]["lag_idx"] != nil ||
 		!reflect.DeepEqual(report.Ports[0]["aggregate_members"], []any{float64(1), float64(2)}) {
 		t.Fatalf("report with unavailable ID: groups=%v ports=%v", report.Groups, report.Ports[:2])
+	}
+}
+
+func TestBuildReportAggregatesLAGMACs(t *testing.T) {
+	device := model.FakeSwitch(config.Config{DeviceMAC: "02:00:5e:20:22:40"})
+	device.LAGs = []model.LAG{{IfIndex: 200, Members: []int{1, 2}, MACs: []model.LearnedMAC{
+		{MAC: "00:00:00:00:00:01", VLAN: 10},
+		{MAC: "00:00:00:00:00:01", VLAN: 20},
+	}}}
+	device.Ports[0].MACs = []model.LearnedMAC{{MAC: "00:00:00:00:00:01", VLAN: 10}}
+	device.Ports[1].MACs = []model.LearnedMAC{{MAC: "00:00:00:00:00:02", VLAN: 30}}
+	device.Ports[2].MACs = []model.LearnedMAC{{MAC: "00:00:00:00:00:03", VLAN: 40}}
+	device.LLDPNeighbors = []model.LLDPNeighbor{{
+		PortIndex: 2, ChassisID: "00:00:00:00:00:02", ChassisIDSubtype: 4,
+	}}
+	payload, err := BuildReport(device, &State{Key: make([]byte, 16)}, true)
+	if err != nil {
+		t.Fatal(err)
+	}
+	var report struct {
+		Ports []struct {
+			MACs []model.LearnedMAC `json:"mac_table"`
+		} `json:"port_table"`
+	}
+	if err := json.Unmarshal(payload, &report); err != nil {
+		t.Fatal(err)
+	}
+	want := []model.LearnedMAC{
+		{MAC: "00:00:00:00:00:02", VLAN: 30},
+		{MAC: "00:00:00:00:00:01", VLAN: 10},
+		{MAC: "00:00:00:00:00:01", VLAN: 20},
+	}
+	if !reflect.DeepEqual(report.Ports[0].MACs, want) {
+		t.Fatalf("primary port MACs = %v, want %v", report.Ports[0].MACs, want)
+	}
+	if !reflect.DeepEqual(report.Ports[1].MACs, device.Ports[1].MACs) || !reflect.DeepEqual(report.Ports[2].MACs, device.Ports[2].MACs) {
+		t.Fatalf("individual port MACs changed: %v, %v", report.Ports[1].MACs, report.Ports[2].MACs)
 	}
 }
 

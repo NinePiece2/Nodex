@@ -1,0 +1,99 @@
+---
+title: Nodex
+description: Read-only visibility for Dell OS9 switches in UniFi Network.
+icon: House
+---
+
+# Nodex
+
+Nodex presents a Dell OS9 switch to UniFi Network using read-only SNMP and the
+unofficial UniFi inform protocol.
+
+## What works
+
+- Adoption and periodic informs; port link state, speed, and byte counters.
+- LLDP neighbors and learned MAC addresses, including MACs on logical LAGs.
+- LAG membership and LACP state, plus optic identity and available temperature, voltage, current, and optical power.
+- An interactive setup wizard, private state storage, and Linux AMD64/ARM64 container builds.
+
+UniFi's LAG member, MAC, and topology displays are experimental: reporting
+data does not guarantee that the controller displays it. UniFi configuration
+changes **do not** configure the Dell switch.
+
+## Tested hardware
+
+Nodex has been tested with a **Dell EMC S5048F-ON running OS9 9.14**, including
+SNMP polling and UniFi adoption.
+
+Other Dell OS9 switches with a similar port layout and SNMP tables may work, but
+have not been tested. The current implementation is hard-coded for 54 physical
+ports (48 SFP28 and 6 QSFP28), requires all 54 recognizable interfaces, and
+assumes a corresponding UniFi model. A different port count or naming scheme can
+prevent SNMP polling or produce an inaccurate display.
+
+## Get started
+
+Install Docker and Docker Compose on the host before starting Nodex.
+
+1. Download the setup wizard and Compose file into a new `nodex` directory, then run the wizard:
+
+   ```sh
+   (mkdir nodex && cd nodex && mkdir scripts && curl -fsSL https://raw.githubusercontent.com/NinePiece2/Nodex/main/scripts/setup.sh -o scripts/setup.sh && curl -fsSL https://raw.githubusercontent.com/NinePiece2/Nodex/main/docker-compose.yml -o docker-compose.yml && sh ./scripts/setup.sh)
+   ```
+
+   Review the [setup script](https://github.com/NinePiece2/Nodex/blob/main/scripts/setup.sh) before running downloaded code. The command refuses to overwrite an existing `nodex` directory; if a download fails, remove the incomplete directory before retrying.
+
+2. Start Nodex from the new directory:
+
+   ```sh
+   cd nodex
+   docker compose up -d
+   docker compose logs -f
+   ```
+
+If you already cloned the repository, run `sh ./scripts/setup.sh` there instead,
+or copy `.env.example` to `.env` and edit it manually. Without
+`SNMP_COMMUNITY`, the adapter reports synthetic port data. SNMPv2c communities
+are unencrypted; restrict access to the adapter's source IP on a trusted network.
+The `ghcr.io/ninepiece2/nodex:latest` image is available after the updated CI
+workflow publishes it. Existing installations can run
+`docker compose down --remove-orphans` before starting Nodex; do not add
+`--volumes` if you need to keep the adoption state.
+
+## Explore the docs
+
+<div className="not-prose grid gap-4 sm:grid-cols-2">
+  <Card className="group relative cursor-pointer bg-muted/50 motion-safe:transition-[background-color,border-color,box-shadow] motion-safe:duration-200 hover:border-ring/60 hover:bg-card hover:shadow-md focus-within:bg-card focus-within:ring-2 focus-within:ring-ring dark:bg-card dark:hover:bg-accent dark:focus-within:bg-accent [&_a::after]:absolute [&_a::after]:inset-0 [&_a::after]:content-['']">
+    <CardHeader>
+      <CardTitle className="flex items-center gap-2">
+        <SlidersHorizontal className="size-4 shrink-0 text-muted-foreground group-hover:text-foreground group-focus-within:text-foreground" aria-hidden="true" />
+
+        [Configuration](/configuration)
+
+      </CardTitle>
+      <CardDescription>Set up the adapter and switch SNMP.</CardDescription>
+    </CardHeader>
+    <CardContent>Review the available variables, UniFi identity, and security notes.</CardContent>
+  </Card>
+  <Card className="group relative cursor-pointer bg-muted/50 motion-safe:transition-[background-color,border-color,box-shadow] motion-safe:duration-200 hover:border-ring/60 hover:bg-card hover:shadow-md focus-within:bg-card focus-within:ring-2 focus-within:ring-ring dark:bg-card dark:hover:bg-accent dark:focus-within:bg-accent [&_a::after]:absolute [&_a::after]:inset-0 [&_a::after]:content-['']">
+    <CardHeader>
+      <CardTitle className="flex items-center gap-2">
+        <Network className="size-4 shrink-0 text-muted-foreground group-hover:text-foreground group-focus-within:text-foreground" aria-hidden="true" />
+
+        [Adoption and telemetry](/adoption-and-telemetry)
+
+      </CardTitle>
+      <CardDescription>Understand networking and reported data.</CardDescription>
+    </CardHeader>
+    <CardContent>Learn about adoption, ports, LAGs, optics, and limitations.</CardContent>
+  </Card>
+</div>
+
+<Callout title="Unofficial community project">
+Nodex is an unofficial project and is not affiliated with, endorsed by, or sponsored by Ubiquiti Inc. or Dell. No vendor firmware or proprietary binaries are included. Tested on **UniFi Network 11.1.61**. Built by [Romit Sagu](https://romitsagu.com) (NinePiece2).
+</Callout>
+
+## Acknowledgments
+
+- [unifi-cisco-switch](https://github.com/keganpowers34/unifi-cisco-switch) by keganpowers34 was an inspiration and reference for this project.
+- Armstrong, Colin (seeARMS). [Keystone](https://keystone.armstr.ng). [Source code](https://github.com/seeARMS/keystone) and [citation metadata](https://github.com/seeARMS/keystone/blob/main/CITATION.cff).

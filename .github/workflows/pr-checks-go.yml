@@ -1,4 +1,4 @@
-name: PR Build & Test
+name: PR Build & Test Go
 
 on:
   pull_request:
@@ -28,7 +28,7 @@ jobs:
 
       - name: Build App
         run: |
-          CGO_ENABLED=1 go build -v -o app .
+          CGO_ENABLED=1 go build -v -o app ./cmd/adapter
 
       - name: Set up Docker Buildx
         uses: docker/setup-buildx-action@v4.4.1
@@ -37,7 +37,7 @@ jobs:
 
       - name: Build Docker image
         run: |
-          docker build -f Dockerfile -t unifi-dell-emc-adapter:test .
+          docker build -f Dockerfile -t nodex:test .
 
   run-test:
     runs-on: ubuntu-latest

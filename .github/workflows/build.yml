@@ -11,7 +11,7 @@ permissions:
   packages: write
 
 env:
-  IMAGE: ghcr.io/ninepiece2/unifi-dell-emc-adapter
+  IMAGE: ghcr.io/ninepiece2/nodex
 
 jobs:
   build:

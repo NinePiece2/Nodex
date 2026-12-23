@@ -1,7 +1,7 @@
 services:
-  dell-unifi-adapter:
-    image: ghcr.io/ninepiece2/unifi-dell-emc-adapter:latest
-    container_name: dell-unifi-adapter
+  nodex:
+    image: ghcr.io/ninepiece2/nodex:latest
+    container_name: nodex
     restart: unless-stopped
     cap_drop:
       - ALL

@@ -44,3 +44,18 @@ updates:
       docker-images:
         patterns:
           - "*"
+    
+  - package-ecosystem: "npm"
+    directory: "/docs"
+    schedule:
+      interval: "daily"
+      time: "11:00"
+      timezone: "America/Toronto"
+    cooldown:
+      default-days: 3
+    commit-message:
+      prefix: "deps(npm-docs)"
+    groups:
+      docs-dependencies:
+        patterns:
+          - "*"

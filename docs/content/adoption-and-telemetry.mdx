@@ -1,4 +1,12 @@
+---
+title: Adoption and telemetry
+description: Networking, adoption, SNMP telemetry, and limitations.
+icon: Network
+---
+
 # Adoption and telemetry
+
+Nodex was tested with an S5048F-ON running OS9 9.14. SNMP data is reported to UniFi, but the controller decides how to display it. Other OS9 models are unverified and must expose the expected 54 physical ports and compatible SNMP tables.
 
 ## Networking and identity
 
@@ -15,7 +23,7 @@ Verify basic routed reachability from the Docker host with `nc -vz <controller-i
 
 The adapter checks in every 3 seconds and polls SNMP at the full-report interval (one minute by default). After the first successful SNMP poll, each inform includes the most recent port and LLDP telemetry; a new snapshot replaces it after the next successful poll. An HTTP 404 is logged as a pending-adoption response. State, including the AES key, is written to a Docker volume with restrictive permissions. Keep that volume private and do not share it between devices.
 
-Testing locally sends real inform packets to the configured UniFi controller. A `pending adoption` 404 confirms the controller endpoint is reachable and has seen the device; it does **not** prove adoption or model compatibility. Use a disposable test identity/controller first, and stop with Ctrl+C.
+Testing locally sends real inform packets to the configured UniFi controller. A `pending adoption` 404 confirms the controller endpoint is reachable and has seen the device; it does **not** prove adoption or model compatibility. Use a disposable test identity/controller first, and stop with Ctrl+C. Adoption succeeded on the tested controller, but is not guaranteed on other versions.
 
 Only authenticated reply fields `authkey`, `state` (0 or 2), and `cfgversion` are applied; `authkey` and `cfgversion` may be top-level or in UniFi's newline-delimited `mgmt_cfg`. Receiving a valid new auth key marks the adapter adopted. Other reply fields are ignored; no UniFi setting is translated into a Dell command.
 

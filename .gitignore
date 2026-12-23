@@ -1,3 +1,12 @@
 .env
 .env.setup.*
 .local/
+docs/node_modules/
+docs/.next/
+docs/.open-next/
+docs/.wrangler/
+docs/.source/
+docs/.dev.vars*
+docs/.env*
+docs/next-env.d.ts
+docs/tsconfig.tsbuildinfo

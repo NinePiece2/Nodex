@@ -56,7 +56,7 @@ func LoadState(path string, initialKey []byte) (*State, error) {
 	return state, nil
 }
 
-func SaveState(state *State) error {
+func SaveState(state *State) (resultErr error) {
 	if state == nil || len(state.Key) != 16 {
 		return errors.New("cannot save state without a valid AES-128 key")
 	}
@@ -80,20 +80,29 @@ func SaveState(state *State) error {
 		return fmt.Errorf("create temporary state file: %w", err)
 	}
 	tmpName := tmp.Name()
-	defer os.Remove(tmpName)
+	closed := false
+	defer func() {
+		if !closed {
+			if err := tmp.Close(); err != nil {
+				resultErr = errors.Join(resultErr, fmt.Errorf("close temporary state file: %w", err))
+			}
+		}
+		if err := os.Remove(tmpName); err != nil && !errors.Is(err, os.ErrNotExist) {
+			resultErr = errors.Join(resultErr, fmt.Errorf("remove temporary state file: %w", err))
+		}
+	}()
 	if err := tmp.Chmod(0600); err != nil {
-		tmp.Close()
 		return fmt.Errorf("restrict temporary state file permissions: %w", err)
 	}
 	if _, err := tmp.Write(append(data, '\n')); err != nil {
-		tmp.Close()
 		return fmt.Errorf("write state file: %w", err)
 	}
 	if err := tmp.Sync(); err != nil {
-		tmp.Close()
 		return fmt.Errorf("sync state file: %w", err)
 	}
-	if err := tmp.Close(); err != nil {
+	err = tmp.Close()
+	closed = true
+	if err != nil {
 		return fmt.Errorf("close state file: %w", err)
 	}
 	if err := os.Rename(tmpName, state.path); err != nil {

@@ -8,7 +8,7 @@ import (
 	"strings"
 
 	"github.com/gosnmp/gosnmp"
-	"unifi-dell-emc-adapter/internal/model"
+	"nodex/internal/model"
 )
 
 const opticTableOID = "1.3.6.1.4.1.6027.3.11.1.3.1.1."
@@ -31,7 +31,7 @@ func pollOpticIdentity(client *gosnmp.GoSNMP, result *PollResult, ifIndexToPort 
 			return
 		}
 		if len(values) == 0 {
-			result.Warnings = append(result.Warnings, fmt.Errorf("Dell optic %s table is empty; retaining previous identity", column.name))
+			result.Warnings = append(result.Warnings, fmt.Errorf("optic %s table is empty on Dell switch; retaining previous identity", column.name))
 			return
 		}
 		*column.dest = values
@@ -55,7 +55,7 @@ func pollOpticIdentity(client *gosnmp.GoSNMP, result *PollResult, ifIndexToPort 
 	}
 	incomplete, invalidReadings := applyOpticIdentity(&result.Device, ifIndexToPort, tables)
 	if incomplete > 0 {
-		result.Warnings = append(result.Warnings, fmt.Errorf("Dell optic identity has incomplete rows for %d ports; retaining previous identity", incomplete))
+		result.Warnings = append(result.Warnings, fmt.Errorf("incomplete Dell optic identity rows for %d ports; retaining previous identity", incomplete))
 	}
 	if invalidReadings > 0 {
 		result.Warnings = append(result.Warnings, fmt.Errorf("ignored %d invalid Dell optic sensor readings", invalidReadings))

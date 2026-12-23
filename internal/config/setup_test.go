@@ -46,8 +46,7 @@ func setupGeneratorAvailable() bool {
 	if err != nil {
 		return false
 	}
-	random.Close()
-	return true
+	return random.Close() == nil
 }
 
 func setupAnswers() string {
@@ -83,6 +82,11 @@ func TestSetupCreatesValidPrivateConfiguration(t *testing.T) {
 	}
 	if strings.Contains(output, "private$#test") {
 		t.Fatal("setup printed the SNMP community")
+	}
+	if !strings.Contains(output, "Nodex has not been started") ||
+		!strings.Contains(output, "Docker and Docker Compose must be installed") ||
+		!strings.Contains(output, "From "+root+", start Nodex with: docker compose up -d") {
+		t.Fatal("setup did not explain how to start Nodex")
 	}
 	path := filepath.Join(root, ".env")
 	info, err := os.Stat(path)
@@ -226,7 +230,7 @@ func TestSetupComposeInterpolation(t *testing.T) {
 	if err := json.Unmarshal(output, &result); err != nil {
 		t.Fatal(err)
 	}
-	env := result.Services["dell-unifi-adapter"].Environment
+	env := result.Services["nodex"].Environment
 	for key, want := range map[string]string{
 		"SNMP_COMMUNITY": "private$#test", "UNIFI_MODEL": "USWF066",
 		"UNIFI_MODEL_DISPLAY": "ECS-Aggregation", "UPLINK_PORT": "51", "DEBUG_LOGS": "true",

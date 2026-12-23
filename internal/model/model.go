@@ -4,7 +4,7 @@ import (
 	"net/url"
 	"time"
 
-	"unifi-dell-emc-adapter/internal/config"
+	"nodex/internal/config"
 )
 
 type Device struct {

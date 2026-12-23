@@ -1,3 +1,8 @@
+---
+title: Configuration
+description: Configure the adapter, UniFi identity, and switch SNMP.
+---
+
 # Configuration
 
 Run `sh ./scripts/setup.sh` for an interactive setup before starting Docker Compose. It guides you through the switch's management MAC and IP, UniFi model and version, read-only SNMP community, and uplink port. It displays the Dell CLI steps but does not connect to or configure the switch.
@@ -28,7 +33,7 @@ When OpenSSL or base64 is available, the wizard can generate a random SNMP commu
 | `HTTP_TIMEOUT` | No | `10s` | Inform request timeout |
 | `DEBUG_LOGS` | No | `false` | Show repeated successful adopted inform acknowledgements |
 
-The local script accepts these variables from its environment file. Docker Compose passes the variables listed in [docker-compose.yml](../docker-compose.yml); its state path is fixed to `/data/state.json`.
+The local script accepts these variables from its environment file. Docker Compose passes the variables listed in [docker-compose.yml](https://github.com/NinePiece2/Nodex/blob/main/docker-compose.yml); its state path is fixed to `/data/state.json`.
 
 The local script loads only recognized adapter variables from `.env`; it does not execute the file as shell code. It stores its private state at `.local/state.json` by default; `.local/` and `.env` are git-ignored. Pass a different environment file as the first argument if desired: `sh ./scripts/run-local.sh ./path/to/test.env`.
 
@@ -69,7 +74,7 @@ By default, the first such acknowledgement is logged once per start; subsequent 
 
 ## On the switch
 
-```cli
+```text
 configure
 ip access-list standard UNIFI-SNMP-RO
  seq 10 permit host <ADAPTER_SOURCE_IP>

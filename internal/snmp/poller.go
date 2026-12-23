@@ -4,13 +4,14 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"log"
 	"net"
 	"strconv"
 	"strings"
 	"time"
 
 	"github.com/gosnmp/gosnmp"
-	"unifi-dell-emc-adapter/internal/model"
+	"nodex/internal/model"
 )
 
 type Poller struct {
@@ -61,7 +62,11 @@ func (p *Poller) Poll(ctx context.Context, base model.Device) (PollResult, error
 	if err := client.Connect(); err != nil {
 		return PollResult{}, fmt.Errorf("connect to SNMP agent %s:%d: %w", p.host, p.port, err)
 	}
-	defer client.Close()
+	defer func() {
+		if err := client.Close(); err != nil {
+			log.Printf("close SNMP connection: %v", err)
+		}
+	}()
 
 	names, nameErr := walkTable(client, ifNameOID)
 	var descriptions map[int]any

@@ -16,6 +16,7 @@ func TestStateRoundTrip(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
+
 	state.Adopted = true
 	state.ConfigVer = "7"
 	state.Key[0] = 0xff
@@ -38,5 +39,24 @@ func TestStateRoundTrip(t *testing.T) {
 		if info.Mode().Perm() != 0600 {
 			t.Errorf("state file mode = %o, want 600", info.Mode().Perm())
 		}
+	}
+
+}
+
+func TestSaveStateCleansUpTemporaryFileOnRenameFailure(t *testing.T) {
+	dir := t.TempDir()
+	path := filepath.Join(dir, "state")
+	if err := os.Mkdir(path, 0700); err != nil {
+		t.Fatal(err)
+	}
+	if err := SaveState(&State{Key: make([]byte, 16), path: path}); err == nil {
+		t.Fatal("expected rename to fail")
+	}
+	matches, err := filepath.Glob(filepath.Join(dir, ".state-*.tmp"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(matches) != 0 {
+		t.Fatalf("temporary state files remain: %v", matches)
 	}
 }

@@ -1,4 +1,4 @@
-module unifi-dell-emc-adapter
+module nodex
 
 go 1.25.0
 

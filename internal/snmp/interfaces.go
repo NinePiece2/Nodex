@@ -7,7 +7,7 @@ import (
 	"strconv"
 	"strings"
 
-	"unifi-dell-emc-adapter/internal/model"
+	"nodex/internal/model"
 )
 
 const (

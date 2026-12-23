@@ -10,8 +10,8 @@ import (
 	"reflect"
 	"testing"
 
-	"unifi-dell-emc-adapter/internal/config"
-	"unifi-dell-emc-adapter/internal/model"
+	"nodex/internal/config"
+	"nodex/internal/model"
 )
 
 func TestEncodeDecodeRoundTrip(t *testing.T) {

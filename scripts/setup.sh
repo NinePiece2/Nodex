@@ -170,8 +170,8 @@ while :; do
     printf 'The key must be empty or exactly 32 hexadecimal characters.\n'
 done
 
-printf '\nConfigure a read-only SNMPv2c community on the Dell, restricted to the adapter source IP.\n'
-printf 'See docs/configuration.md#on-the-switch.\n'
+printf '\nConfigure a read-only SNMPv2c community on the Dell, restricted to the Nodex source IP.\n'
+printf 'See docs/content/configuration.mdx#on-the-switch.\n'
 cat <<'EOF'
 On the Dell CLI, replace the placeholders with your adapter source IP and private community:
   configure
@@ -337,4 +337,5 @@ fi
 mv "$tmp" "$ENV_FILE"
 tmp=''
 printf 'Configuration saved to %s with private permissions.\n' "$ENV_FILE"
-printf 'Start the adapter with: docker compose up -d\n'
+printf 'Nodex has not been started. Docker and Docker Compose must be installed on the host.\n'
+printf 'From %s, start Nodex with: docker compose up -d\n' "$PROJECT_DIR"

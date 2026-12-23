@@ -9,7 +9,7 @@ import (
 	"strconv"
 	"time"
 
-	"unifi-dell-emc-adapter/internal/model"
+	"nodex/internal/model"
 )
 
 func BuildReport(device model.Device, state *State, full bool) ([]byte, error) {

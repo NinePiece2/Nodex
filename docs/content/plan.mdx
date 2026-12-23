@@ -1,0 +1,50 @@
+---
+title: Architecture and limitations
+description: How Nodex collects telemetry and its current constraints.
+icon: ClipboardList
+---
+
+# Architecture and limitations
+
+Nodex runs on a host or in a container, not on the switch:
+
+```text
+Dell OS9 switch -- read-only SNMPv2c --> Nodex -- HTTP inform --> UniFi Network
+```
+
+## Data sources
+
+| Data | Source |
+|---|---|
+| Port state, speed, and counters | IF-MIB |
+| Neighbors | LLDP-MIB |
+| Learned MACs and VLAN IDs | Q-BRIDGE forwarding database |
+| LAGs and LACP | Interface stack and Dell SNMP tables |
+| Optic identity and diagnostics | Dell SNMP transceiver table |
+
+Nodex retains the last successful telemetry snapshot when a poll fails. It only
+applies authenticated adoption metadata from controller replies; it never
+translates controller settings into switch commands.
+
+## Compatibility boundaries
+
+- The tested switch is a Dell EMC S5048F-ON running OS9 9.14. Other Dell OS9 switches are untested.
+- The device model currently contains 54 physical ports: 48 SFP28 and 6 QSFP28. SNMP polling requires all 54 recognized interface names and valid status values. Different port layouts, breakout ports, and stacking are not supported.
+- UniFi compatibility depends on its unofficial inform protocol, the selected model, and the controller version. LAG relationships and topology display remain experimental.
+- Full per-port VLAN configuration is not reported; VLAN IDs accompany learned MAC entries.
+- UniFi port settings, VLAN changes, firmware updates, restart, and locate commands do not configure the Dell.
+- Nodex advertises a controller callback port but does not listen on it. Callback requirements across controller versions and networks are unverified.
+
+See [adoption and telemetry](/adoption-and-telemetry) for operational details
+and [configuration](/configuration) for setup and security guidance.
+
+## Source layout
+
+```text
+cmd/adapter/       main loop
+internal/config/   configuration
+internal/snmp/     SNMP polling
+internal/model/    device and telemetry models
+internal/inform/   UniFi informs and adoption state
+scripts/           setup and validation
+```

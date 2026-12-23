@@ -12,9 +12,9 @@ import (
 	"testing"
 	"time"
 
-	"unifi-dell-emc-adapter/internal/config"
-	"unifi-dell-emc-adapter/internal/inform"
-	"unifi-dell-emc-adapter/internal/model"
+	"nodex/internal/config"
+	"nodex/internal/inform"
+	"nodex/internal/model"
 )
 
 func TestShouldIncludeFullTelemetry(t *testing.T) {

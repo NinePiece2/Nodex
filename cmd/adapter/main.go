@@ -10,10 +10,10 @@ import (
 	"syscall"
 	"time"
 
-	"unifi-dell-emc-adapter/internal/config"
-	"unifi-dell-emc-adapter/internal/inform"
-	"unifi-dell-emc-adapter/internal/model"
-	"unifi-dell-emc-adapter/internal/snmp"
+	"nodex/internal/config"
+	"nodex/internal/inform"
+	"nodex/internal/model"
+	"nodex/internal/snmp"
 )
 
 func main() {

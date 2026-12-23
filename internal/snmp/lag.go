@@ -6,7 +6,7 @@ import (
 	"sort"
 
 	"github.com/gosnmp/gosnmp"
-	"unifi-dell-emc-adapter/internal/model"
+	"nodex/internal/model"
 )
 
 const (

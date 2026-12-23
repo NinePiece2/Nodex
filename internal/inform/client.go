@@ -8,6 +8,7 @@ import (
 	"errors"
 	"fmt"
 	"io"
+	"log"
 	"net"
 	"net/http"
 	"net/url"
@@ -62,7 +63,11 @@ func (c *Client) Post(ctx context.Context, payload, key []byte) (Response, error
 	if err != nil {
 		return Response{}, fmt.Errorf("post inform: %w", err)
 	}
-	defer resp.Body.Close()
+	defer func() {
+		if err := resp.Body.Close(); err != nil {
+			log.Printf("close inform response: %v", err)
+		}
+	}()
 	body, err := io.ReadAll(io.LimitReader(resp.Body, maxPayloadSize+headerSize+1))
 	if err != nil {
 		return Response{}, fmt.Errorf("read inform response: %w", err)

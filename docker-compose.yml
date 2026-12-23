@@ -1,0 +1,26 @@
+services:
+  dell-unifi-adapter:
+    build: .
+    container_name: dell-unifi-adapter
+    restart: unless-stopped
+    read_only: true
+    cap_drop:
+      - ALL
+    security_opt:
+      - no-new-privileges:true
+    environment:
+      DEVICE_MAC: ${DEVICE_MAC:?Set the switch management-interface MAC}
+      DEVICE_IP: ${DEVICE_IP:?Set the switch management IP}
+      DEVICE_NETMASK: ${DEVICE_NETMASK:-255.255.255.0}
+      DEVICE_HOSTNAME: ${DEVICE_HOSTNAME:-S5048F-ON}
+      UNIFI_CONTROLLER_URL: ${UNIFI_CONTROLLER_URL:?Set the UniFi controller URL}
+      UNIFI_MODEL: ${UNIFI_MODEL:-US48PRO}
+      UNIFI_MODEL_DISPLAY: ${UNIFI_MODEL_DISPLAY:-USW-Pro-48-PoE}
+      UNIFI_VERSION: ${UNIFI_VERSION:-7.6.11.17272}
+      UNIFI_KEY: ${UNIFI_KEY:-ba86f2bbe107c7c57eb5f2690775c712}
+      STATE_PATH: /data/state.json
+    volumes:
+      - adapter-state:/data
+
+volumes:
+  adapter-state:

@@ -1,0 +1,128 @@
+package config
+
+import (
+	"encoding/hex"
+	"errors"
+	"fmt"
+	"net"
+	"net/url"
+	"os"
+	"strconv"
+	"strings"
+	"time"
+)
+
+type Config struct {
+	DeviceMAC          string
+	DeviceIP           string
+	Netmask            string
+	Hostname           string
+	ControllerURL      string
+	Model              string
+	ModelDisplay       string
+	Version            string
+	StatePath          string
+	InitialKey         []byte
+	CheckinInterval    time.Duration
+	FullReportInterval time.Duration
+	HTTPTimeout        time.Duration
+}
+
+func Load() (Config, error) {
+	var cfg Config
+	var err error
+
+	cfg.DeviceMAC = strings.ToLower(strings.TrimSpace(os.Getenv("DEVICE_MAC")))
+	hw, err := net.ParseMAC(cfg.DeviceMAC)
+	if err != nil || len(hw) != 6 {
+		return cfg, errors.New("DEVICE_MAC must be a six-byte MAC address for the management interface")
+	}
+	cfg.DeviceMAC = hw.String()
+
+	cfg.DeviceIP, err = requiredIPv4("DEVICE_IP")
+	if err != nil {
+		return cfg, err
+	}
+	cfg.Netmask = envOr("DEVICE_NETMASK", "255.255.255.0")
+	if ip := net.ParseIP(cfg.Netmask); ip == nil || ip.To4() == nil {
+		return cfg, errors.New("DEVICE_NETMASK must be an IPv4 netmask")
+	}
+	cfg.Hostname = envOr("DEVICE_HOSTNAME", "S5048F-ON")
+	cfg.ControllerURL, err = controllerURL(os.Getenv("UNIFI_CONTROLLER_URL"))
+	if err != nil {
+		return cfg, err
+	}
+
+	cfg.Model = envOr("UNIFI_MODEL", "US48PRO")
+	cfg.ModelDisplay = envOr("UNIFI_MODEL_DISPLAY", "USW-Pro-48-PoE")
+	cfg.Version = envOr("UNIFI_VERSION", "7.6.11.17272")
+	cfg.StatePath = envOr("STATE_PATH", "/data/state.json")
+	keyHex := envOr("UNIFI_KEY", "ba86f2bbe107c7c57eb5f2690775c712")
+	cfg.InitialKey, err = hex.DecodeString(keyHex)
+	if err != nil || len(cfg.InitialKey) != 16 {
+		return cfg, errors.New("UNIFI_KEY must be 32 hexadecimal characters (AES-128)")
+	}
+
+	cfg.CheckinInterval, err = durationEnv("CHECKIN_INTERVAL", 3*time.Second)
+	if err != nil {
+		return cfg, err
+	}
+	cfg.FullReportInterval, err = durationEnv("FULL_REPORT_INTERVAL", time.Minute)
+	if err != nil {
+		return cfg, err
+	}
+	cfg.HTTPTimeout, err = durationEnv("HTTP_TIMEOUT", 10*time.Second)
+	if err != nil {
+		return cfg, err
+	}
+	if cfg.CheckinInterval <= 0 || cfg.FullReportInterval <= 0 || cfg.HTTPTimeout <= 0 {
+		return cfg, errors.New("CHECKIN_INTERVAL, FULL_REPORT_INTERVAL, and HTTP_TIMEOUT must be positive")
+	}
+	return cfg, nil
+}
+
+func requiredIPv4(name string) (string, error) {
+	value := strings.TrimSpace(os.Getenv(name))
+	ip := net.ParseIP(value)
+	if value == "" || ip == nil || ip.To4() == nil {
+		return "", fmt.Errorf("%s must be a valid IPv4 address", name)
+	}
+	return ip.To4().String(), nil
+}
+
+func controllerURL(raw string) (string, error) {
+	raw = strings.TrimSpace(raw)
+	if raw == "" {
+		return "", errors.New("UNIFI_CONTROLLER_URL is required")
+	}
+	u, err := url.Parse(raw)
+	if err != nil || u.Scheme != "http" || u.Host == "" || u.User != nil || u.RawQuery != "" || u.Fragment != "" {
+		return "", errors.New("UNIFI_CONTROLLER_URL must be an http URL without credentials, query, or fragment")
+	}
+	if u.Path == "" || u.Path == "/" {
+		u.Path = "/inform"
+	}
+	return strings.TrimRight(u.String(), "/"), nil
+}
+
+func envOr(name, fallback string) string {
+	if value := strings.TrimSpace(os.Getenv(name)); value != "" {
+		return value
+	}
+	return fallback
+}
+
+func durationEnv(name string, fallback time.Duration) (time.Duration, error) {
+	value := strings.TrimSpace(os.Getenv(name))
+	if value == "" {
+		return fallback, nil
+	}
+	d, err := time.ParseDuration(value)
+	if err != nil {
+		return 0, fmt.Errorf("%s must be a duration (for example 3s): %w", name, err)
+	}
+	if _, err := strconv.Atoi(value); err == nil {
+		return 0, fmt.Errorf("%s must include a unit such as s or m", name)
+	}
+	return d, nil
+}

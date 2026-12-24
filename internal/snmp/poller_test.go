@@ -1,6 +1,7 @@
 package snmp
 
 import (
+	"encoding/json"
 	"errors"
 	"fmt"
 	"net"
@@ -10,6 +11,7 @@ import (
 	"time"
 
 	"github.com/gosnmp/gosnmp"
+	"nodex/internal/inform"
 	"nodex/internal/model"
 )
 
@@ -26,6 +28,7 @@ func TestParsePhysicalPort(t *testing.T) {
 		{name: "fortyGigE 1/51/1", want: 51, ok: true},
 		{name: "fortyGigE 1/53/1", want: 53, ok: true},
 		{name: "HundredGigE 1/54", want: 54, ok: true},
+		{name: "GigabitEthernet 1/64", want: 64, ok: true},
 		{name: "Vlan 1"},
 		{name: "Management 1/1"},
 	}
@@ -34,6 +37,116 @@ func TestParsePhysicalPort(t *testing.T) {
 			got, ok := parsePhysicalPort(test.name)
 			if got != test.want || ok != test.ok {
 				t.Fatalf("parsePhysicalPort(%q) = (%d, %t), want (%d, %t)", test.name, got, ok, test.want, test.ok)
+			}
+		})
+	}
+}
+
+func TestDiscoverPorts(t *testing.T) {
+	for _, count := range []int{24, 54, 64} {
+		t.Run(fmt.Sprint(count), func(t *testing.T) {
+			names := make(map[int]any, count)
+			for i := 1; i <= count; i++ {
+				names[1000+i] = fmt.Sprintf("Te 1/%d", i)
+			}
+			previous := []model.Port{{SNMPOptic: &model.OpticIdentity{Vendor: "retained"}}}
+			ports, err := discoverPorts(names, previous)
+			if err != nil {
+				t.Fatal(err)
+			}
+			if len(ports) != count || ports[count-1].Index != count || ports[count-1].Name != fmt.Sprintf("Port %d", count) {
+				t.Fatalf("discovered ports: %+v", ports)
+			}
+			if ports[0].SNMPOptic == nil || ports[0].SNMPOptic.Vendor != "retained" {
+				t.Fatal("previous optic identity not retained")
+			}
+			oper, admin := make(map[int]any), make(map[int]any)
+			for i := 1; i <= count; i++ {
+				oper[1000+i], admin[1000+i] = 1, 1
+			}
+			device := model.Device{Ports: ports}
+			mapping, err := applyInterfaces(&device, names, oper, admin, nil, nil, nil, nil, nil, nil, nil)
+			if err != nil || len(mapping) != count || !device.Ports[count-1].Up {
+				t.Fatalf("applying interfaces: mapping=%v, error=%v", mapping, err)
+			}
+		})
+	}
+}
+
+func TestFortyGigPortsKeepOpticalMediaInReport(t *testing.T) {
+	names := map[int]any{101: "Fo 1/1", 102: "fortyGigE 1/2/1", 103: "HundredGigE 1/3"}
+	ports, err := discoverPorts(names, nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	device := model.Device{MAC: "02:00:5e:20:22:40", StartedAt: time.Now(), Ports: ports}
+	mapping, err := applyInterfaces(&device, names,
+		map[int]any{101: 1, 102: 2, 103: 1}, map[int]any{101: 1, 102: 1, 103: 1},
+		map[int]any{101: 40000, 103: 100000}, nil, nil, nil, nil, nil, nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	applyOpticIdentity(&device, mapping, opticTables{
+		presence: map[int]any{101: 1, 102: 2},
+		media:    map[int]any{101: "40GBASE-SR4", 102: ""},
+		vendors:  map[int]any{101: "vendor", 102: ""},
+		parts:    map[int]any{101: "part", 102: ""},
+		serials:  map[int]any{101: "serial", 102: ""},
+	})
+	payload, err := inform.BuildReport(device, &inform.State{Key: make([]byte, 16)}, true)
+	if err != nil {
+		t.Fatal(err)
+	}
+	var report struct {
+		Ports []struct {
+			Media      string `json:"media"`
+			Speed      int    `json:"speed"`
+			SFPFound   *bool  `json:"sfp_found"`
+			Compliance string `json:"sfp_compliance"`
+		} `json:"port_table"`
+	}
+	if err := json.Unmarshal(payload, &report); err != nil {
+		t.Fatal(err)
+	}
+	if len(report.Ports) != 3 {
+		t.Fatalf("port count = %d, want 3", len(report.Ports))
+	}
+	for i, port := range report.Ports {
+		if port.Media != "QSFP28" || port.SFPFound == nil || *port.SFPFound != (i != 1) {
+			t.Errorf("port %d = %+v", i+1, port)
+		}
+	}
+	if report.Ports[0].Speed != 40000 || report.Ports[0].Compliance != "40GBASE-SR4" || report.Ports[2].Speed != 100000 {
+		t.Fatalf("unexpected reported speeds or optic data: %+v", report.Ports)
+	}
+}
+
+func TestMergeInterfaceNamesUsesDescriptionsAsFallback(t *testing.T) {
+	names := map[int]any{10: "Te 1/1", 11: "unrecognized"}
+	descriptions := map[int]any{10: "Ethernet 1/99", 11: "Te 1/2", 12: "Te 1/3", 13: "Vlan 1"}
+	merged := mergeInterfaceNames(names, descriptions)
+	ports, err := discoverPorts(merged, nil)
+	if err != nil || len(ports) != 3 || merged[10] != "Te 1/1" || merged[11] != "Te 1/2" {
+		t.Fatalf("merged names = %v, ports = %v, error = %v", merged, ports, err)
+	}
+}
+
+func TestDiscoverPortsRejectsIncompleteOrAmbiguousLayouts(t *testing.T) {
+	for _, test := range []struct {
+		name     string
+		names    map[int]any
+		previous int
+	}{
+		{name: "empty", names: map[int]any{1: "Vlan 1"}},
+		{name: "gap", names: map[int]any{1: "Te 1/1", 2: "Te 1/3"}},
+		{name: "missing previous port", names: map[int]any{1: "Te 1/1"}, previous: 2},
+		{name: "duplicate", names: map[int]any{1: "Te 1/1", 2: "Fo 1/1"}},
+		{name: "stack", names: map[int]any{1: "Te 1/1", 2: "Te 2/2"}},
+		{name: "breakout", names: map[int]any{1: "Te 1/1/2"}},
+	} {
+		t.Run(test.name, func(t *testing.T) {
+			if _, err := discoverPorts(test.names, make([]model.Port, test.previous)); err == nil {
+				t.Fatal("expected discovery to fail")
 			}
 		})
 	}
@@ -411,9 +524,6 @@ func TestInterfaceNameDiagnosticsIdentifyUnmatchedNames(t *testing.T) {
 		10: "Te 1/1",
 		20: "Te 1/1",
 		30: "Vlan 1",
-	}
-	if got := missingPhysicalPorts(names, 2); got != "2" {
-		t.Fatalf("missingPhysicalPorts() = %q, want %q", got, "2")
 	}
 	sample := interfaceNameSample(names, 2)
 	if !strings.Contains(sample, `20:"Te 1/1"`) || !strings.Contains(sample, `30:"Vlan 1"`) {

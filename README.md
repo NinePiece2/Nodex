@@ -2,7 +2,7 @@
 
 Nodex presents a Dell OS9 switch to UniFi Network using read-only SNMP and the unofficial UniFi inform protocol.
 
-Tested with a Dell EMC S5048F-ON running OS9 9.14. Other OS9 switches with a similar layout and matching SNMP tables may work, but are untested; Nodex currently requires 54 recognizable physical ports. UniFi configuration changes do **not** configure the Dell switch.
+Tested with a Dell EMC S5048F-ON running OS9 9.14. Other OS9 switches with compatible SNMP tables and recognizable, consecutively numbered physical interfaces may work, but are untested. UniFi configuration changes do **not** configure the Dell switch.
 
 Nodex reports port state and counters, LLDP neighbors, learned MACs, LAG membership, and available optics diagnostics. UniFi's LAG member, MAC, and topology displays remain experimental and may require controller-side configuration.
 
@@ -27,11 +27,13 @@ Install Docker and Docker Compose on the host before starting Nodex. The image b
 
 If you already cloned the repository, run `sh ./scripts/setup.sh` there instead, or copy `.env.example` to `.env` and edit it manually.
 
-Without `SNMP_COMMUNITY`, the adapter reports synthetic port data. SNMPv2c communities are unencrypted; restrict access to the adapter's source IP on a trusted network. See [switch SNMP setup](docs/content/configuration.mdx#on-the-switch).
+Without `SNMP_COMMUNITY`, the adapter reports a synthetic 54-port S5048F-ON layout. SNMPv2c communities are unencrypted; restrict access to the adapter's source IP on a trusted network. See [switch SNMP setup](docs/content/configuration.mdx#on-the-switch).
 
 Use the [UniFi device catalogue](https://tnware.github.io/unifi-controller-api/reference/devices) to look up model and display names. 
 
-The renamed `ghcr.io/ninepiece2/nodex:latest` image is available after the updated build workflow publishes it. Existing installations should run `docker compose down --remove-orphans` before starting Nodex; this preserves the state volume unless `--volumes` is specified.
+Published releases produce `ghcr.io/ninepiece2/nodex:<release-tag>`; stable releases also update `:latest`. Pre-releases do not update `:latest`, and main-branch builds use `:dev`. Choose a UniFi model with a suitable port layout; display compatibility is not guaranteed. Existing installations should run `docker compose down --remove-orphans` before starting Nodex; this preserves the state volume unless `--volumes` is specified.
+
+Maintainers can copy the [release template](.github/RELEASE_TEMPLATE.md) into a GitHub release. Release tags must also be valid Docker tags and cannot be `latest` or `dev`.
 
 ## Run locally
 

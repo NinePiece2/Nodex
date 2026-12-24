@@ -88,6 +88,30 @@ func TestBuildReportUsesFakeSwitchPorts(t *testing.T) {
 	}
 }
 
+func TestBuildReportManagementPortFollowsPhysicalLayout(t *testing.T) {
+	device := model.FakeSwitch(config.Config{DeviceMAC: "02:00:5e:20:22:40"})
+	device.Ports = device.Ports[:24]
+	payload, err := BuildReport(device, &State{Key: make([]byte, 16)}, true)
+	if err != nil {
+		t.Fatal(err)
+	}
+	var report struct {
+		Interfaces []struct {
+			NumPort int `json:"num_port"`
+		} `json:"if_table"`
+		Ethernet []struct {
+			NumPort int `json:"num_port"`
+		} `json:"ethernet_table"`
+		Ports []json.RawMessage `json:"port_table"`
+	}
+	if err := json.Unmarshal(payload, &report); err != nil {
+		t.Fatal(err)
+	}
+	if len(report.Ports) != 24 || len(report.Interfaces) != 1 || report.Interfaces[0].NumPort != 25 || len(report.Ethernet) != 1 || report.Ethernet[0].NumPort != 25 {
+		t.Fatalf("unexpected report layout: %+v", report)
+	}
+}
+
 func TestBuildReportIncludesPolledNeighborsAndLearnedMACs(t *testing.T) {
 	cfg := config.Config{
 		DeviceMAC: "02:00:5e:20:22:40", DeviceIP: "192.0.2.1",

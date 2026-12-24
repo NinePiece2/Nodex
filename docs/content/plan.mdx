@@ -29,7 +29,7 @@ translates controller settings into switch commands.
 ## Compatibility boundaries
 
 - The tested switch is a Dell EMC S5048F-ON running OS9 9.14. Other Dell OS9 switches are untested.
-- The device model currently contains 54 physical ports: 48 SFP28 and 6 QSFP28. SNMP polling requires all 54 recognized interface names and valid status values. Different port layouts, breakout ports, and stacking are not supported.
+- SNMP polling discovers consecutively numbered physical ports from recognized interface names and requires valid status values. Breakout ports and stacking are not supported; without SNMP, the synthetic layout has 54 ports.
 - UniFi compatibility depends on its unofficial inform protocol, the selected model, and the controller version. LAG relationships and topology display remain experimental.
 - Full per-port VLAN configuration is not reported; VLAN IDs accompany learned MAC entries.
 - UniFi port settings, VLAN changes, firmware updates, restart, and locate commands do not configure the Dell.

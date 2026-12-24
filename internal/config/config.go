@@ -77,8 +77,8 @@ func Load() (Config, error) {
 	}
 	if value := strings.TrimSpace(os.Getenv("UPLINK_PORT")); value != "" {
 		cfg.UplinkPort, err = strconv.Atoi(value)
-		if err != nil || cfg.UplinkPort < 1 || cfg.UplinkPort > 54 {
-			return cfg, errors.New("UPLINK_PORT must be a physical port number from 1 to 54")
+		if err != nil || cfg.UplinkPort < 1 {
+			return cfg, errors.New("UPLINK_PORT must be a positive physical port number")
 		}
 	}
 	cfg.CheckinInterval, err = durationEnv("CHECKIN_INTERVAL", 3*time.Second)

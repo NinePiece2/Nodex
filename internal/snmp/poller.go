@@ -69,34 +69,17 @@ func (p *Poller) Poll(ctx context.Context, base model.Device) (PollResult, error
 	}()
 
 	names, nameErr := walkTable(client, ifNameOID)
-	var descriptions map[int]any
-	var descrErr error
-	if nameErr != nil || !mapsPhysicalPorts(names, len(base.Ports)) {
-		nameRows := len(names)
-		nameRecognized := countPhysicalPorts(names, len(base.Ports))
-		nameSample := interfaceNameSample(names, len(base.Ports))
-		descriptions, descrErr = walkTable(client, ifDescrOID)
-		if descrErr == nil {
-			if names == nil {
-				names = make(map[int]any, len(descriptions))
-			}
-			for ifIndex, value := range descriptions {
-				if current, ok := names[ifIndex]; !ok || !isPhysicalPortName(stringValue(current)) {
-					if isPhysicalPortName(stringValue(value)) {
-						names[ifIndex] = value
-					}
-				}
-			}
-		}
-		if !mapsPhysicalPorts(names, len(base.Ports)) {
-			return PollResult{}, fmt.Errorf(
-				"SNMP agent did not expose all physical ports through ifName or ifDescr (ifName rows=%d, recognized=%d; ifDescr rows=%d, recognized=%d; missing ports=%s; unmatched ifName=%s; unmatched ifDescr=%s; errors: ifName=%v, ifDescr=%v)",
-				nameRows, nameRecognized,
-				len(descriptions), countPhysicalPorts(descriptions, len(base.Ports)),
-				missingPhysicalPorts(names, len(base.Ports)),
-				nameSample, interfaceNameSample(descriptions, len(base.Ports)), nameErr, descrErr,
-			)
-		}
+	descriptions, descrErr := walkTable(client, ifDescrOID)
+	if nameErr != nil {
+		names = nil
+	}
+	if descrErr != nil {
+		descriptions = nil
+	}
+	names = mergeInterfaceNames(names, descriptions)
+	ports, err := discoverPorts(names, base.Ports)
+	if err != nil {
+		return PollResult{}, fmt.Errorf("discover SNMP interfaces: %w (unmatched names: %s; ifName error: %v; ifDescr error: %v)", err, interfaceNameSample(names, len(names)), nameErr, descrErr)
 	}
 
 	operStatus, err := walkTable(client, ifOperStatusOID)
@@ -121,7 +104,7 @@ func (p *Poller) Poll(ctx context.Context, base model.Device) (PollResult, error
 	duplex, duplexErr := walkTable(client, duplexStatusOID)
 
 	device := base
-	device.Ports = append([]model.Port(nil), base.Ports...)
+	device.Ports = ports
 	device.LAGs = append([]model.LAG(nil), base.LAGs...)
 	for i := range device.LAGs {
 		device.LAGs[i].MACs = nil
@@ -136,6 +119,9 @@ func (p *Poller) Poll(ctx context.Context, base model.Device) (PollResult, error
 	}
 
 	result := PollResult{Device: device}
+	if nameErr != nil || descrErr != nil {
+		result.Warnings = append(result.Warnings, fmt.Errorf("some interface names may be unavailable: ifName: %v; ifDescr: %v", nameErr, descrErr))
+	}
 	if highSpeedErr != nil || speedErr != nil {
 		result.Warnings = append(result.Warnings, fmt.Errorf("some interface speed values may be unavailable: ifHighSpeed: %v; ifSpeed: %v", highSpeedErr, speedErr))
 	}

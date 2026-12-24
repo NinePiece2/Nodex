@@ -25,11 +25,11 @@ changes **do not** configure the Dell switch.
 Nodex has been tested with a **Dell EMC S5048F-ON running OS9 9.14**, including
 SNMP polling and UniFi adoption.
 
-Other Dell OS9 switches with a similar port layout and SNMP tables may work, but
-have not been tested. The current implementation is hard-coded for 54 physical
-ports (48 SFP28 and 6 QSFP28), requires all 54 recognizable interfaces, and
-assumes a corresponding UniFi model. A different port count or naming scheme can
-prevent SNMP polling or produce an inaccurate display.
+Other Dell OS9 switches with compatible SNMP tables may work, but have not been
+tested. Physical ports are discovered from recognizable SNMP interface names;
+they must be consecutively numbered from 1. Breakout ports and stacking are not
+supported. Select a UniFi model with a suitable port layout; controller displays
+and inferred media types may not match the hardware.
 
 ## Get started
 
@@ -55,8 +55,8 @@ If you already cloned the repository, run `sh ./scripts/setup.sh` there instead,
 or copy `.env.example` to `.env` and edit it manually. Without
 `SNMP_COMMUNITY`, the adapter reports synthetic port data. SNMPv2c communities
 are unencrypted; restrict access to the adapter's source IP on a trusted network.
-The `ghcr.io/ninepiece2/nodex:latest` image is available after the updated CI
-workflow publishes it. Existing installations can run
+Stable releases publish `ghcr.io/ninepiece2/nodex:latest` and a release-tagged
+image; main-branch builds publish `:dev`. Existing installations can run
 `docker compose down --remove-orphans` before starting Nodex; do not add
 `--volumes` if you need to keep the adoption state.
 

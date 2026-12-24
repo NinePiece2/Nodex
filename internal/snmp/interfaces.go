@@ -26,7 +26,83 @@ const (
 	ifStackStatusOID = "1.3.6.1.2.1.31.1.2.1.3"
 )
 
-var physicalPortName = regexp.MustCompile(`(?i)^(?:te|tengige|tengigabitethernet|twentyfivegige|twentyfivegigabitethernet|fo|fortygige|fortygigabitethernet|hundredgige|hundredgigabitethernet|eth|ethernet)\s*(\d+(?:/\d+){1,2})$`)
+var physicalPortName = regexp.MustCompile(`(?i)^(?:gi|gigabitethernet|te|tengige|tengigabitethernet|twentyfivegige|twentyfivegigabitethernet|fo|fortygige|fortygigabitethernet|hundredgige|hundredgigabitethernet|eth|ethernet)\s*(\d+(?:/\d+){1,2})$`)
+
+func mergeInterfaceNames(names, descriptions map[int]any) map[int]any {
+	if names == nil {
+		names = make(map[int]any, len(descriptions))
+	}
+	for ifIndex, value := range descriptions {
+		if current, ok := names[ifIndex]; !ok || !isPhysicalPortName(stringValue(current)) {
+			if isPhysicalPortName(stringValue(value)) {
+				names[ifIndex] = value
+			}
+		}
+	}
+	return names
+}
+
+func discoverPorts(names map[int]any, previous []model.Port) ([]model.Port, error) {
+	byNumber := make(map[int]string)
+	unit := ""
+	for _, value := range names {
+		name := stringValue(value)
+		number, ok := parsePhysicalPort(name)
+		if !ok || number < 1 {
+			continue
+		}
+		components := strings.Split(physicalPortName.FindStringSubmatch(strings.TrimSpace(name))[1], "/")
+		if unit != "" && unit != components[0] {
+			return nil, fmt.Errorf("SNMP interfaces span multiple units; stacked switches are not supported")
+		}
+		unit = components[0]
+		if len(components) == 3 && components[2] != "1" {
+			return nil, fmt.Errorf("SNMP interface %q uses an unsupported breakout lane", name)
+		}
+		if _, exists := byNumber[number]; exists {
+			return nil, fmt.Errorf("SNMP interface names map multiple interfaces to physical port %d", number)
+		}
+		byNumber[number] = name
+	}
+	if len(byNumber) == 0 {
+		return nil, fmt.Errorf("SNMP agent exposed no recognizable physical ports")
+	}
+	count := len(byNumber)
+	if len(previous) > count {
+		count = len(previous)
+	}
+	ports := make([]model.Port, count)
+	for i := range ports {
+		number := i + 1
+		name, ok := byNumber[number]
+		if !ok {
+			return nil, fmt.Errorf("SNMP agent did not expose physical port %d with a recognized interface name", number)
+		}
+		if i < len(previous) {
+			ports[i] = previous[i]
+		}
+		ports[i].Index = number
+		ports[i].Name = "Port " + strconv.Itoa(number)
+		ports[i].Media = interfaceMedia(name)
+	}
+	return ports, nil
+}
+
+func interfaceMedia(name string) string {
+	name = strings.ToLower(strings.TrimSpace(name))
+	switch {
+	case strings.HasPrefix(name, "twentyfive"):
+		return "SFP28"
+	case strings.HasPrefix(name, "te"):
+		return "SFP+"
+	case strings.HasPrefix(name, "fo"), strings.HasPrefix(name, "forty"):
+		return "QSFP28"
+	case strings.HasPrefix(name, "hundred"):
+		return "QSFP28"
+	default:
+		return "unknown"
+	}
+}
 
 func applyInterfaces(
 	device *model.Device,
@@ -72,6 +148,9 @@ func applyInterfaces(
 		} else if bitsPerSecond, ok := uintValue(speed[ifIndex]); ok && bitsPerSecond < uint64(^uint32(0)) {
 			port.Speed = int(bitsPerSecond / 1_000_000)
 		}
+		if port.Media == "SFP+" && port.Speed >= 25000 {
+			port.Media = "SFP28"
+		}
 		if value, ok := uintValue(hcIn[ifIndex]); ok {
 			port.RXBytes = value
 		} else if value, ok := uintValue(inOctets[ifIndex]); ok {
@@ -112,36 +191,6 @@ func parsePhysicalPort(name string) (int, bool) {
 func isPhysicalPortName(name string) bool {
 	_, ok := parsePhysicalPort(name)
 	return ok
-}
-
-func mapsPhysicalPorts(names map[int]any, portCount int) bool {
-	return countPhysicalPorts(names, portCount) == portCount
-}
-
-func countPhysicalPorts(names map[int]any, portCount int) int {
-	seen := make(map[int]bool, portCount)
-	for _, value := range names {
-		if portNumber, ok := parsePhysicalPort(stringValue(value)); ok && portNumber >= 1 && portNumber <= portCount {
-			seen[portNumber] = true
-		}
-	}
-	return len(seen)
-}
-
-func missingPhysicalPorts(names map[int]any, portCount int) string {
-	seen := make(map[int]bool, portCount)
-	for _, value := range names {
-		if portNumber, ok := parsePhysicalPort(stringValue(value)); ok && portNumber >= 1 && portNumber <= portCount {
-			seen[portNumber] = true
-		}
-	}
-	missing := make([]string, 0)
-	for portNumber := 1; portNumber <= portCount; portNumber++ {
-		if !seen[portNumber] {
-			missing = append(missing, strconv.Itoa(portNumber))
-		}
-	}
-	return strings.Join(missing, ",")
 }
 
 func interfaceNameSample(names map[int]any, portCount int) string {

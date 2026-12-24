@@ -17,6 +17,7 @@ func BuildReport(device model.Device, state *State, full bool) ([]byte, error) {
 		return nil, fmt.Errorf("report requires a valid state key")
 	}
 	now := time.Now().Unix()
+	managementPort := len(device.Ports) + 1
 	report := map[string]any{
 		"mac":                  device.MAC,
 		"serial":               serialFromMAC(device.MAC),
@@ -60,10 +61,10 @@ func BuildReport(device model.Device, state *State, full bool) ([]byte, error) {
 		"total_max_power": 0,
 		"if_table": []map[string]any{{
 			"name": "eth0", "mac": device.MAC, "ip": device.IP, "netmask": device.Netmask,
-			"num_port": 55, "speed": 1000, "up": true, "full_duplex": true,
+			"num_port": managementPort, "speed": 1000, "up": true, "full_duplex": true,
 		}},
 		"ethernet_table": []map[string]any{{
-			"mac": device.MAC, "name": "eth0", "num_port": 55, "other_macs": []string{},
+			"mac": device.MAC, "name": "eth0", "num_port": managementPort, "other_macs": []string{},
 		}},
 		"stp_version":  "rstp",
 		"stp_priority": "32768",
@@ -217,8 +218,8 @@ func makePortReport(port model.Port) map[string]any {
 		"tx_rate-max":  0,
 		"mac_table":    makeMACReport(port.MACs),
 	}
-	switch port.Media {
-	case "SFP", "SFP+", "SFP28", "QSFP+", "QSFP28":
+	switch {
+	case port.SNMPOptic != nil, port.Media == "SFP", port.Media == "SFP+", port.Media == "SFP28", port.Media == "QSFP+", port.Media == "QSFP28":
 		entry["port_poe"] = false
 		if port.SNMPOptic != nil {
 			entry["sfp_found"] = true

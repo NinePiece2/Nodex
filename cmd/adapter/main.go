@@ -38,6 +38,7 @@ func main() {
 		if err != nil {
 			log.Fatalf("configure SNMP poller: %v", err)
 		}
+		device.Ports = nil
 	}
 	log.Printf("starting read-only adapter for %s (%s), controller %s", device.Name, device.MAC, cfg.ControllerURL)
 	if poller == nil {
@@ -73,6 +74,9 @@ func main() {
 				hasSNMPSnapshot = true
 				nextSNMPRetry = time.Now().Add(cfg.FullReportInterval)
 				nextFullReport = time.Now().Add(cfg.FullReportInterval)
+				if cfg.UplinkPort > len(device.Ports) {
+					log.Printf("SNMP poll warning: configured uplink port %d is not in the discovered %d-port layout", cfg.UplinkPort, len(device.Ports))
+				}
 				for _, warning := range result.Warnings {
 					log.Printf("SNMP poll warning: %v", warning)
 				}

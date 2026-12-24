@@ -18,8 +18,14 @@ func TestUplinkConfiguration(t *testing.T) {
 		t.Fatalf("configuration = %+v", cfg)
 	}
 	t.Setenv("UPLINK_PORT", "55")
-	if _, err := Load(); err == nil || !strings.Contains(err.Error(), "UPLINK_PORT") {
-		t.Fatalf("invalid uplink error = %v", err)
+	if cfg, err := Load(); err != nil || cfg.UplinkPort != 55 {
+		t.Fatalf("uplink above 54: configuration = %+v, error = %v", cfg, err)
+	}
+	for _, value := range []string{"0", "-1", "invalid"} {
+		t.Setenv("UPLINK_PORT", value)
+		if _, err := Load(); err == nil || !strings.Contains(err.Error(), "UPLINK_PORT") {
+			t.Fatalf("UPLINK_PORT=%q: invalid uplink error = %v", value, err)
+		}
 	}
 }
 

@@ -1,10 +1,13 @@
-name: Build Docker CI
+name: Build development image
 
 on:
   push:
     branches:
       - main
-  workflow_dispatch:
+
+concurrency:
+  group: development-image
+  cancel-in-progress: true
 
 permissions:
   contents: read
@@ -96,14 +99,20 @@ jobs:
         shell: bash
         run: |
           digests=(*)
-          [[ ${#digests[@]} -eq 2 ]]
+          if [[ ${#digests[@]} -ne 2 ]]; then
+            echo "Expected two image digests, got ${#digests[@]}" >&2
+            exit 1
+          fi
           refs=()
           for digest in "${digests[@]}"; do
-            [[ "$digest" =~ ^[0-9a-f]{64}$ ]]
+            if ! [[ "$digest" =~ ^[0-9a-f]{64}$ ]]; then
+              echo "Invalid image digest" >&2
+              exit 1
+            fi
             refs+=("${IMAGE}@sha256:${digest}")
           done
-          docker buildx imagetools create -t "${IMAGE}:latest" "${refs[@]}"
-          docker buildx imagetools inspect "${IMAGE}:latest"
-          docker buildx imagetools inspect "${IMAGE}:latest" --raw | jq -e \
+          docker buildx imagetools create -t "${IMAGE}:dev" "${refs[@]}"
+          docker buildx imagetools inspect "${IMAGE}:dev"
+          docker buildx imagetools inspect "${IMAGE}:dev" --raw | jq -e \
             '[.manifests[]? | select(.platform.os == "linux") | .platform.architecture]
              | unique | sort == ["amd64", "arm64"]'

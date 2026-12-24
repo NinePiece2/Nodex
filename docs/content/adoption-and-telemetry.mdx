@@ -6,7 +6,7 @@ icon: Network
 
 # Adoption and telemetry
 
-Nodex was tested with an S5048F-ON running OS9 9.14. SNMP data is reported to UniFi, but the controller decides how to display it. Other OS9 models are unverified and must expose the expected 54 physical ports and compatible SNMP tables.
+Nodex was tested with an S5048F-ON running OS9 9.14. SNMP data is reported to UniFi, but the controller decides how to display it. Other OS9 models are unverified and require compatible SNMP tables and recognizable physical interface names.
 
 ## Networking and identity
 
@@ -30,6 +30,8 @@ Only authenticated reply fields `authkey`, `state` (0 or 2), and `cfgversion` ar
 ## SNMP and port telemetry
 
 SNMP polling is read-only and uses SNMPv2c over UDP port 161. Interface state, administrative enablement, negotiated speed, byte counters, LLDP neighbors on operationally-up ports, and dynamically learned Q-BRIDGE MAC entries are refreshed with each poll and included in every inform after the first successful poll. LLDP entries identify directly connected neighbors; the MAC table can also contain devices reachable through them. On LLDP ports, a matching chassis MAC is ordered first in the port MAC table; other learned entries are retained and sorted by VLAN/MAC. FDB status uses GETNEXT because the Dell can time out on bulk walks of that table. If the switch does not return FDB status, the adapter logs a warning and includes resolvable nonzero-port FDB entries, which may include static entries. If a poll fails, the adapter logs the error and retains the last successful snapshot until a new poll succeeds. SNMP credentials are never logged. Community strings are sent unencrypted by SNMPv2c; restrict the switch's read-only community to the adapter's source IP and keep it on a trusted management network.
+
+Ports are discovered using `ifName` and `ifDescr` names such as `Te 1/1` and `fortyGigE 1/51/1`. Port numbers must be contiguous starting at 1; multiple units and breakout lanes are unsupported. After the first snapshot, missing previously discovered ports cause the poll to fail. The first discovery cannot detect missing ports at the end of an incomplete SNMP table. Port media is inferred from interface names and speeds and may be inaccurate. In particular, 40G-named ports are reported as `QSFP28` for compatibility with the original UniFi report, even on hardware with QSFP+ cages; their reported link speed still comes from SNMP. Without SNMP, the synthetic layout remains 48 SFP28 and 6 QSFP28 ports.
 
 ## Link aggregation
 

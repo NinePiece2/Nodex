@@ -67,7 +67,7 @@ func setupAnswers() string {
 	answers = append(answers,
 		"bad'community", "private$#test",
 		"0s", "99999999999s", "5s",
-		"55", "51",
+		"0", "64",
 		"y",
 		"",
 	)
@@ -117,7 +117,7 @@ func TestSetupCreatesValidPrivateConfiguration(t *testing.T) {
 	if cfg.DeviceMAC != "02:00:5e:20:22:40" || cfg.DeviceIP != "192.0.2.1" ||
 		cfg.Model != "USWF066" || cfg.ModelDisplay != "ECS-Aggregation" ||
 		cfg.Version != "4.0.4.1100" || cfg.SNMPCommunity != "private$#test" ||
-		cfg.UplinkPort != 51 || !cfg.DebugLogs {
+		cfg.UplinkPort != 64 || !cfg.DebugLogs {
 		t.Fatal("generated configuration did not retain the requested settings")
 	}
 }
@@ -233,7 +233,7 @@ func TestSetupComposeInterpolation(t *testing.T) {
 	env := result.Services["nodex"].Environment
 	for key, want := range map[string]string{
 		"SNMP_COMMUNITY": "private$#test", "UNIFI_MODEL": "USWF066",
-		"UNIFI_MODEL_DISPLAY": "ECS-Aggregation", "UPLINK_PORT": "51", "DEBUG_LOGS": "true",
+		"UNIFI_MODEL_DISPLAY": "ECS-Aggregation", "UPLINK_PORT": "64", "DEBUG_LOGS": "true",
 	} {
 		// Compose escapes literal dollar signs in its rendered configuration.
 		if strings.ReplaceAll(env[key], "$$", "$") != want {

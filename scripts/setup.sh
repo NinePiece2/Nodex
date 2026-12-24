@@ -275,7 +275,7 @@ while :; do
     printf 'Enter a positive duration such as 5s or 1m.\n'
 done
 
-printf '\nUPLINK_PORT is the Dell physical port connected upstream to UniFi (1-54).\n'
+printf '\nUPLINK_PORT is the Dell physical port connected upstream to UniFi.\n'
 printf 'For example, interface 1/51/1 corresponds to port 51.\n'
 printf 'Leave it blank if unknown; LLDP alone does not determine the uplink direction.\n'
 while :; do
@@ -283,9 +283,9 @@ while :; do
     case "$answer" in
         '') uplink_port=''; break ;;
         *[!0-9]*) ;;
-        *) if [ "$answer" -ge 1 ] 2>/dev/null && [ "$answer" -le 54 ] 2>/dev/null; then uplink_port=$answer; break; fi ;;
+        *) if [ "$answer" -ge 1 ] 2>/dev/null; then uplink_port=$answer; break; fi ;;
     esac
-    printf 'Enter a port number from 1 to 54, or leave it blank.\n'
+    printf 'Enter a positive port number, or leave it blank.\n'
 done
 while :; do
     ask 'Enable repeated acknowledgement debug logs? (y/N)' 'N'

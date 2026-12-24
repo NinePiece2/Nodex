@@ -96,6 +96,8 @@ From `docs/`, use `npm run preview` to test the Worker or `npm run deploy` to bu
 
 For private repositories, the sidebar star count needs a fine-grained `GITHUB_TOKEN` with read-only repository metadata access. Set it in `docs/.env.local` for Next.js, `docs/.dev.vars` for Workers preview, or as a Worker secret with `npx wrangler secret put GITHUB_TOKEN` from `docs/`. The token stays server-side; public repositories need no token.
 
+The star count is cached in server memory for 15 minutes by default. Set `GITHUB_STARS_CACHE_TTL_SECONDS` to a positive integer to change the lifetime, using `docs/.env.local`, `docs/.dev.vars`, or a Cloudflare Worker environment variable. Invalid values are logged and use the default. Each server process or Worker isolate has its own temporary cache, which can be cleared on restart.
+
 ## Acknowledgments
 
 - [unifi-cisco-switch](https://github.com/keganpowers34/unifi-cisco-switch) by keganpowers34 was an inspiration and reference for this project.

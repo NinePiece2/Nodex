@@ -17,9 +17,9 @@
     "@primer/octicons-react": "^19.44.0",
     "class-variance-authority": "^0.7.1",
     "clsx": "^2.1.1",
-    "fumadocs-core": "17.0.2",
+    "fumadocs-core": "17.0.3",
     "fumadocs-mdx": "^16.1.6",
-    "fumadocs-ui": "17.0.2",
+    "fumadocs-ui": "17.0.3",
     "lucide-react": "^1.94.0",
     "next": "^16.5.3",
     "next-themes": "^0.4.6",
@@ -31,11 +31,11 @@
   "devDependencies": {
     "@tailwindcss/postcss": "^4.2.1",
     "@types/mdx": "^2.0.13",
-    "@types/node": "^22.19.0",
+    "@types/node": "^26.6.12",
     "@types/react": "^19.2.0",
     "@types/react-dom": "^19.2.0",
     "tailwindcss": "^4.2.1",
-    "typescript": "^5.9.3",
+    "typescript": "^7.1.2",
     "wrangler": "^4.176.0"
   },
   "engines": {

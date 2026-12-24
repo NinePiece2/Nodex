@@ -1,6 +1,7 @@
 "use client";
 
-import { Github, Star } from "lucide-react";
+import { MarkGithubIcon } from "@primer/octicons-react";
+import { Star } from "lucide-react";
 import { useEffect, useState } from "react";
 
 export function GithubStars() {
@@ -34,7 +35,7 @@ export function GithubStars() {
 
   return (
     <span data-github-stars className="inline-flex items-center gap-1.5 whitespace-nowrap text-xs">
-      <Github className="size-4" aria-hidden="true" />
+      <MarkGithubIcon size={16} aria-hidden="true" />
       <span className="sr-only">GitHub repository, </span>
       <Star className="size-3.5" aria-hidden="true" />
       {typeof stars === "number" ? (

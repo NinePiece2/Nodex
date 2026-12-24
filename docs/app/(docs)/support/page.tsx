@@ -3,7 +3,8 @@ import { Card, CardDescription, CardHeader, CardTitle } from "@/components/ui/ca
 import { pageMetadata } from "@/lib/metadata";
 import { gitConfig, repoUrl, SUPPORT_DESCRIPTION, SUPPORT_TITLE, SUPPORT_URL } from "@/lib/shared";
 import { DocsBody, DocsDescription, DocsPage, DocsTitle } from "fumadocs-ui/layouts/docs/page";
-import { ExternalLink, Github, Heart } from "lucide-react";
+import { MarkGithubIcon } from "@primer/octicons-react";
+import { ExternalLink, Heart } from "lucide-react";
 
 export const metadata = pageMetadata({ title: SUPPORT_TITLE, description: SUPPORT_DESCRIPTION, path: SUPPORT_URL });
 
@@ -31,7 +32,7 @@ export default function SupportPage() {
             <Card className="h-full bg-muted/50 transition-[background-color,border-color,box-shadow] group-hover:border-ring/60 group-hover:bg-card group-hover:shadow-md dark:bg-card dark:group-hover:bg-accent">
               <CardHeader>
                 <CardTitle className="flex items-center gap-2">
-                  <Github className="size-4 text-muted-foreground" aria-hidden="true" />
+                  <MarkGithubIcon size={16} className="text-muted-foreground" aria-hidden="true" />
                   Sponsor on GitHub
                   <ExternalLink className="ms-auto size-4 text-muted-foreground" aria-hidden="true" />
                 </CardTitle>

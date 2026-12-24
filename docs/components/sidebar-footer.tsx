@@ -17,7 +17,7 @@ export function SidebarFooter() {
           href={repoUrl}
           target="_blank"
           rel="noopener noreferrer"
-          className="inline-flex h-8 items-center rounded-md px-2 transition-colors hover:bg-fd-accent hover:text-fd-accent-foreground focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-fd-ring"
+          className="inline-flex h-9 items-center rounded-md px-2 transition-colors hover:bg-fd-accent hover:text-fd-accent-foreground focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-fd-ring"
         >
           <GithubStars />
         </a>
@@ -27,7 +27,7 @@ export function SidebarFooter() {
         href={SUPPORT_URL}
         aria-current={active ? "page" : undefined}
         data-active={active}
-        className="flex items-center gap-2 rounded-lg border bg-fd-secondary/50 px-2.5 py-2 text-sm text-fd-muted-foreground transition-colors hover:bg-fd-accent hover:text-fd-accent-foreground focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-fd-ring data-[active=true]:bg-fd-primary/10 data-[active=true]:text-fd-primary"
+        className="flex items-center gap-2 rounded-lg border bg-fd-secondary/50 px-2.5 py-2.5 text-sm text-fd-muted-foreground transition-colors hover:bg-fd-accent hover:text-fd-accent-foreground focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-fd-ring data-[active=true]:bg-fd-primary/10 data-[active=true]:text-fd-primary"
       >
         <Heart aria-hidden="true" className="size-4 text-rose-600 dark:text-rose-400" />
         {SUPPORT_TITLE}

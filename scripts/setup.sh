@@ -95,7 +95,7 @@ if [ -e "$ENV_FILE" ]; then
     esac
 fi
 
-printf '\nFind the real, stable MAC in the Dell management interface details or on its label.\n'
+printf '\nFind the real, stable MAC by running `show system brief` on the switch and using the Stack MAC value.\n'
 printf 'Do not generate a different MAC for the adapter.\n'
 printf 'The same MAC may be shared by its ports and management interface.\n'
 while :; do
